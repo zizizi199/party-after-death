@@ -1,27 +1,22 @@
-import { BOARD, routes } from './board.ts';
 import { Bot } from './bots.ts';
-import { EVENTS, ITEM_IDS, ITEMS, RULES, TIME } from './constants.ts';
+import { ITEM_IDS, RULES, TIME } from './constants.ts';
 import { line } from './mc.ts';
 import type { Roles } from './minigames/base.ts';
 import { GROUP, PAUSE, PLAYERS, SIDES, TEAM_SET } from './minigames/config.ts';
 import { KINDS, matchRounds, MINIGAMES, type Minigame, schedule, teamNight } from './minigames/index.ts';
 import { assignRoles, newRoleBook, type RoleBook } from './roles.ts';
-import { type BoardState, type PlayerState, resolveRound } from './resolve.ts';
+import { newPlayer, type PlayerState, Trip } from './trip.ts';
 import { Rng } from './rng.ts';
-import { type Command, type EventId, type FinalView, type Input, type ItemId, type MatchView, MG_CMDS, type MgEvent, type MgKind, type MgView, type Mode, type Mood, type Pending, type Phase, type Pid, type Plan, type PlayerInfo, type RankRow, type Step, type Title } from './types.ts';
-
-const emptyPlan = (): Plan => ({ move: null, item: null, target: null, cell: null, locked: false });
+import { type Command, type FinalView, type Input, type ItemId, type MatchView, MG_CMDS, type MgEvent, type MgKind, type MgView, type Mode, type Mood, type Phase, type Pid, type PlayerInfo, type RankRow, type Step, type Title } from './types.ts';
 
 /** Chia thưởng theo thứ hạng. Đồng hạng: cộng thưởng các vị trí liên quan, chia đều, làm tròn xuống, bỏ thưởng phụ. */
 export function rankRewards(scores: Record<Pid, number>, ids: Pid[], rng: Rng): RankRow[] {
   const table = RULES.rewards[ids.length]!, sorted = [...ids].sort((a, b) => scores[b]! - scores[a]!);
   return sorted.map((id) => {
     const same = sorted.filter((k) => scores[k] === scores[id]), first = sorted.indexOf(same[0]!);
-    const tied = same.length > 1, souls = Math.floor(same.reduce((s, _, i) => s + table[first + i]!, 0) / same.length);
-    const lastSpot = first + same.length === ids.length;
+    const tied = same.length > 1, coins = Math.floor(same.reduce((s, _, i) => s + table[first + i]!, 0) / same.length);
     return {
-      id, rank: first + 1, tied, score: scores[id]!, souls,
-      ticket: !tied && lastSpot && ids.length > 1,
+      id, rank: first + 1, tied, score: scores[id]!, coins,
       pick: !tied && first === 0 && ids.length === 4 ? rng.shuffle(ITEM_IDS).slice(0, 2) : null,
     };
   });
@@ -32,57 +27,58 @@ export function rankRewards(scores: Record<Pid, number>, ids: Pid[], rng: Rng): 
  * Máy chủ Colyseus và chế độ chơi với bot trong trình duyệt cùng chạy lớp này.
  */
 export class Match {
-  rng: Rng; phase: Phase = 'mgIntro'; t = 0; dur = 0; round = 1; rev = 0;
-  players: PlayerState[]; rounds: number; duel = false;
-  event: EventId | null = null; nextEvent: EventId | null = null; rain: number[] = []; nextRain: number[] = [];
+  rng: Rng; phase: Phase = 'mgIntro'; t = 0; dur = 0; round = 1; rev = 0; step = 0;
+  players: PlayerState[]; rounds: number;
   mg: Minigame | null = null; mgKind: MgKind | null = null; mgIds: Pid[] = [];
   rank: RankRow[] | null = null; script: Step[] | null = null; final: FinalView | null = null;
-  mc: { text: string; mood: Mood } | null = null;
-  pending: Record<Pid, Pending> = {}; claims: Record<Pid, MatchView['players'][number]['claim']> = {}; ready = new Set<Pid>();
-  state: BoardState;
+  mc: { text: string; mood: Mood } | null = null; ready = new Set<Pid>();
+  /** Bàn cờ. Thứ tự lượt có sau khi đổ xúc xắc giành lượt */
+  trip: Trip; order: Pid[] = []; rolls: Record<Pid, number[]> = {}; used: ItemId | null = null; private at = 0;
+  /** Diễn xong đoạn này thì về lại lượt để đổ xúc xắc (vừa dùng đồ) */
+  private back = false;
   roles: Roles = {}; private book: RoleBook;
-  private plan5: MgKind[]; private usedEvents: EventId[] = [];
-  private seq: Record<Pid, number> = {}; private bots = new Map<Pid, Bot>(); private banked: Record<Pid, number> = {};
+  private deck: MgKind[]; private pool: MgKind[]; private played: MgKind[] = [];
+  private seq: Record<Pid, number> = {}; private bots = new Map<Pid, Bot>();
   private mgEvents: MgEvent[] = [];
 
   constructor(infos: PlayerInfo[], readonly opts: { seed: number; mode?: Mode; rounds?: number; id?: string; kinds?: MgKind[]; night?: boolean; book?: RoleBook }) {
     this.rng = new Rng(opts.seed);
-    this.rounds = opts.rounds ?? matchRounds(infos.length, RULES.rounds);
-    const fits = (l: MgKind[]) => l.filter((k) => infos.length >= PLAYERS[k][0] && infos.length <= PLAYERS[k][1]), pool = fits(opts.kinds ?? KINDS);
-    this.book = opts.book ?? newRoleBook(); this.plan5 = opts.night && infos.length === 4 ? teamNight(this.rounds, (this.book.night = this.book.night === undefined ? this.rng.chance(0.5) : !this.book.night), this.rng, this.book.seen) : schedule(this.rounds, pool.length ? pool : fits(KINDS), this.rng, this.book.seen);
-    if (this.rounds > 1) this.book.seen = [...this.plan5];
-    this.players = [...infos].sort((a, b) => a.seat - b.seat).map((i) => ({
-      id: i.id, name: i.name, seat: i.seat, bot: !!i.bot, online: true, pos: 0, souls: 0, points: 0, hp: RULES.maxHp,
-      tickets: RULES.startTickets, items: [], dice: 0, plan: emptyPlan(), mgWins: 0, immuneUntil: 0,
-      stats: { hits: 0, carried: 0, betrayals: 0, deaths: 0, depHits: 0, selfTrap: 0, suffered: 0, stolen: 0, rides: 0 },
-    }));
+    const n = infos.length, fits = (l: MgKind[]) => l.filter((k) => n >= PLAYERS[k][0] && n <= PLAYERS[k][1]), pool = fits(opts.kinds ?? KINDS); this.pool = pool.length ? pool : fits(KINDS);
+    this.book = opts.book ?? newRoleBook(); this.rounds = this.mode === 'quick' ? 0 : opts.rounds ?? 5; const first = this.rounds || matchRounds(n, RULES.deckFirst);
+    this.deck = opts.night && n === 4 ? teamNight(first, (this.book.night = this.book.night === undefined ? this.rng.chance(0.5) : !this.book.night), this.rng, this.book.seen) : schedule(first, this.pool, this.rng, this.book.seen);
+    this.players = [...infos].sort((a, b) => a.seat - b.seat).map((i) => newPlayer(i.id, i.name, i.seat, !!i.bot));
     for (const p of this.players) if (p.bot) this.bots.set(p.id, new Bot(p.id, new Rng(this.rng.int(1, 2 ** 31 - 1))));
-    this.state = {
-      round: 1, event: null, rain: [], players: this.players, highlights: [],
-      traps: BOARD.flatMap((c, cell) => (c.type === 'trap' ? [{ cell, on: true, owner: null }] : [])),
-      harm: Object.fromEntries(this.players.map((a) => [a.id, Object.fromEntries(this.players.map((b) => [b.id, 0]))])),
-    };
-    this.startIntro(this.players.map((p) => p.id));
+    this.trip = new Trip(this.players, this.rng);
+    if (this.mode === 'quick') { this.mc = line(this.rng, 'welcome'); this.go('tour', TIME.tour); this.wake(); } else this.startIntro(this.players.map((p) => p.id));
   }
 
   get mode(): Mode { return this.opts.mode ?? 'quick'; }
   get id() { return this.opts.id ?? 'local'; }
   get over() { return this.phase === 'end'; }
   player(id: Pid) { return this.players.find((p) => p.id === id); }
-  setOnline(id: Pid, on: boolean) { const p = this.player(id); if (p && p.online !== on) { p.online = on; this.mg?.setOnline(id, on); this.touch(); } }
+  setOnline(id: Pid, on: boolean) { const p = this.player(id); if (p && p.online !== on) { p.online = on; this.mg?.setOnline(id, on); if (!on && this.turn === id && ['turn', 'fork', 'choice'].includes(this.phase)) this.dur = Math.min(this.dur, this.t + TIME.away); this.touch(); } }
   /** Người đang có mặt mà cả phòng phải đợi. */
   private waiting(ids = this.players.map((p) => p.id)) { return this.players.filter((p) => ids.includes(p.id) && p.online); }
   private touch() { this.rev++; }
-  private go(phase: Phase, dur: number) { this.phase = phase; this.dur = dur; this.t = 0; this.ready.clear(); this.touch(); }
+  private go(phase: Phase, dur: number) { this.phase = phase; this.dur = dur; this.t = 0; this.step++; this.ready.clear(); this.touch(); }
+  private wake() { for (const b of this.bots.values()) b.newGame(); }
+  /** Người đang tới lượt */
+  get turn(): Pid | null { return this.order.length && ['turn', 'resolve', 'fork', 'choice'].includes(this.phase) ? this.order[this.at] ?? null : null; }
 
-  /** Quyết đấu cũng không lặp trò: lấy một trò ai cũng tự chơi mà trận này chưa gặp */
-  private duelKind(n: number): MgKind { if (this.opts.kinds?.length === 1) return this.opts.kinds[0]!; const left = KINDS.filter((k) => !SIDES[k] && !this.plan5.includes(k) && n >= PLAYERS[k][0]), fast = left.filter((k) => ['move', 'time'].includes(GROUP[k])); return fast.length ? this.rng.pick(fast) : left.length ? this.rng.pick(left) : 'chicken'; }
+  /** Trò của vòng này. Trận bàn cờ không giới hạn vòng: chơi hết sạch trò mới quay lại từ đầu. */
+  private kindOf(round: number): MgKind {
+    while (this.deck.length < round) {
+      const n = this.deck.length % this.pool.length, done = n ? this.deck.slice(-n) : [], rest = this.rng.shuffle(this.pool.filter((k) => !done.includes(k))), last = this.deck[this.deck.length - 1];
+      this.deck.push(rest.find((k) => k !== last && (!last || GROUP[k] !== GROUP[last])) ?? rest.find((k) => k !== last) ?? rest[0]!);
+    }
+    return this.deck[round - 1]!;
+  }
   // ---------- chuyển giai đoạn ----------
   private startIntro(ids: Pid[]) {
-    this.mgIds = ids; this.rank = null; this.script = null; this.claims = {};
-    this.mgKind = this.duel ? this.duelKind(ids.length) : this.plan5[this.round - 1]!;
+    this.mgIds = ids; this.rank = null; this.script = null;
+    this.mgKind = this.kindOf(this.round); this.played.push(this.mgKind); if (this.rounds !== 1) this.book.seen = [...this.played];
     this.mg = null; this.roles = assignRoles(this.mgKind, ids, this.book, this.rng);
-    this.mc = line(this.rng, this.duel ? 'duel' : this.round === 1 ? 'welcome' : 'mg');
+    this.mc = line(this.rng, 'mg');
     this.go('mgIntro', TIME.mgIntro);
   }
   /** Dựng sẵn trò rồi đếm ngược 3 giây để ai cũng thấy chỗ đứng của mình. */
@@ -97,17 +93,11 @@ export class Match {
   }
   private endMg() {
     const scores = this.mg!.scores(), keys = this.mg!.rankKeys();
-    if (this.duel) {
-      const best = Math.max(...this.mgIds.map((i) => keys[i]!)), top = this.mgIds.filter((i) => keys[i] === best);
-      // Quyết đấu mà vẫn hòa (thường là cả bọn đứng im) thì bốc thăm, không kéo dài mãi
-      this.rank = this.keepRank; this.finish(this.rng.pick(top)); return;
-    }
     this.rank = rankRewards(keys, this.mgIds, this.rng).map((r) => ({ ...r, score: scores[r.id]! }));
     for (const r of this.rank) {
-      const p = this.player(r.id)!; if (SIDES[this.mgKind!]) { r.ticket = false; r.pick = null; } // trò chia phe không có thưởng phụ
+      const p = this.player(r.id)!; if (SIDES[this.mgKind!] || this.mode === 'minigame') r.pick = null; // trò chia phe không có thưởng phụ
       if (r.rank === 1) p.mgWins++;
-      if (this.mode === 'minigame') { p.points += r.souls; r.ticket = false; r.pick = null; }
-      else { p.souls += r.souls; if (r.ticket) p.tickets++; }
+      if (this.mode === 'minigame') p.points += r.coins; else p.coins += r.coins;
     }
     // Trò cuối của chế độ Chỉ Minigame: vào thẳng bục trao giải
     if (this.mode === 'minigame' && this.round >= this.rounds) { this.settle(); return; }
@@ -116,71 +106,68 @@ export class Match {
   private endReward() {
     // Hết giờ mà chưa chọn thì lấy món đầu nếu túi còn chỗ
     for (const r of this.rank ?? []) if (r.pick) { const p = this.player(r.id)!; if (p.items.length < RULES.maxItems) p.items.push(r.pick[0]!); r.pick = null; }
-    if (this.mode === 'minigame') { this.nextRound(); return; }
-    for (const p of this.players) { p.dice = this.rng.int(1, RULES.dice); p.plan = emptyPlan(); }
-    this.claims = {}; this.mc = line(this.rng, 'plan');
-    this.go('plan', this.round === 1 ? TIME.planFirst : TIME.plan);
-    for (const b of this.bots.values()) b.newGame();
-  }
-  private startResolve() {
-    Object.assign(this.state, { round: this.round, event: this.event, rain: this.rain });
-    const before = this.players.map((p) => p.points);
-    const r = resolveRound(this.state, this.rng);
-    this.players.forEach((p, i) => { this.banked[p.id] = (this.banked[p.id] ?? 0) + p.points - before[i]!; });
-    this.pending = r.pending; this.script = r.steps;
-    // 7. Chốt vòng: báo trước sự kiện của vòng 3, 5…
-    this.nextEvent = null; this.nextRain = [];
-    if (this.round < this.rounds && this.round % 2 === 0) {
-      this.nextEvent = this.rng.pick((Object.keys(EVENTS) as EventId[]).filter((e) => !this.usedEvents.includes(e)));
-      if (this.usedEvents.push(this.nextEvent) >= 3) this.usedEvents = [];
-      if (this.nextEvent === 'rain') this.nextRain = this.rng.shuffle(BOARD.flatMap((c, i) => (c.type === 'start' ? [] : [i]))).slice(0, RULES.rainCells);
-      const last = r.steps[r.steps.length - 1];
-      r.steps.push({ t: 'event', event: this.nextEvent, cells: this.nextRain, dur: 2.4, s: last ? last.s : {} });
-    }
-    this.go('resolve', r.steps.reduce((s, k) => s + k.dur, 0) + TIME.resolveTail);
-  }
-  private endResolve() {
-    if (Object.keys(this.pending).length) { this.script = null; this.go('choice', TIME.choice); } else this.nextRound();
+    this.nextRound();
   }
   private nextRound() {
-    this.pending = {};
-    if (this.round >= this.rounds) { this.settle(); return; }
-    this.round++; this.event = this.nextEvent; this.rain = this.nextRain; this.nextEvent = null; this.nextRain = [];
-    this.startIntro(this.players.map((p) => p.id));
+    if (this.round >= (this.rounds || RULES.maxRounds)) { this.settle(); return; }
+    this.round++;
+    if (this.mode === 'minigame') this.startIntro(this.players.map((p) => p.id)); else this.startLap();
   }
 
-  // ---------- kết thúc ----------
-  private bonus: Record<Pid, number> = {}; private keepRank: RankRow[] | null = null;
-  private cmp = (a: PlayerState, b: PlayerState) => b.points - a.points || b.mgWins - a.mgWins || b.souls - a.souls;
-  private settle() {
-    if (this.mode === 'quick') for (const p of this.players) { const k = Math.floor(p.souls / RULES.leftoverPerPoint); this.bonus[p.id] = k; p.points += k; p.souls -= k * RULES.leftoverPerPoint; }
-    const s = [...this.players].sort(this.cmp), top = s.filter((p) => this.cmp(p, s[0]!) === 0);
-    if (this.mode === 'quick' && top.length > 1 && top.some((p) => p.online)) { this.duel = true; this.keepRank = this.rank; this.startIntro(top.map((p) => p.id)); return; }
-    this.finish(s[0]!.id);
+  // ---------- bàn cờ ----------
+  private startOrder() { this.mc = line(this.rng, 'order'); this.go('order', TIME.order); this.wake(); }
+  private rollOrder(p: PlayerState) {
+    if (this.rolls[p.id] || this.order.length) return false; this.rolls[p.id] = [this.rng.int(1, 6)];
+    if (this.players.every((k) => this.rolls[k.id])) this.decide(); return true;
   }
+  /** Ai cũng đổ rồi: hòa thì những người hòa đổ thêm tới khi phân được trên dưới */
+  private decide() {
+    const cmp = (a: PlayerState, b: PlayerState) => { const x = this.rolls[a.id]!, y = this.rolls[b.id]!; for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0); return 0; };
+    for (;;) { const tie = this.players.filter((a) => this.players.some((b) => a !== b && cmp(a, b) === 0)); if (!tie.length) break; for (const p of tie) this.rolls[p.id]!.push(this.rng.int(1, 6)); }
+    this.order = [...this.players].sort(cmp).map((p) => p.id); this.dur = this.t + TIME.orderShow + (Math.max(...this.players.map((p) => this.rolls[p.id]!.length)) - 1) * 0.8; this.touch();
+  }
+  private startLap() { this.trip.round = this.round; this.mg = null; this.mgKind = null; this.rank = null; this.at = 0; this.startTurn(); }
+  private startTurn(again = false) {
+    if (!again) this.used = null; this.back = false; this.script = null; const p = this.player(this.order[this.at]!)!;
+    this.go('turn', p.online ? TIME.turn : again ? 0.6 : TIME.away); this.wake();
+  }
+  /** Diễn lại những gì vừa xảy ra, xong mới tới bước kế */
+  private playback(back = false) { this.script = this.trip.take(); this.back = back; this.go('resolve', this.script.reduce((s, k) => s + k.dur, 0) + TIME.resolveTail); }
+  private endResolve() {
+    const id = this.order[this.at]!, t = this.trip;
+    if (t.winner) { this.finish(t.winner); return; }
+    if (this.back) { this.startTurn(true); return; }
+    this.script = null; const on = this.player(id)!.online;
+    if (t.fork) { this.go('fork', on ? TIME.fork : TIME.away); this.wake(); } else if (t.pending[id]) { this.go('choice', on ? TIME.choice : TIME.away); this.wake(); } else this.endTurn();
+  }
+  private endTurn() { this.trip.pending = {}; this.script = null; if (++this.at < this.order.length) this.startTurn(); else this.startIntro(this.players.map((p) => p.id)); }
+
+  // ---------- kết thúc ----------
+  /** Trận bàn cờ: chủ của ba cúp thắng, những người còn lại xếp theo cúp, xu, số trò thắng */
+  private cmp = (a: PlayerState, b: PlayerState) => (this.mode === 'minigame' ? b.points - a.points || b.mgWins - a.mgWins : b.cups - a.cups || b.coins - a.coins || b.mgWins - a.mgWins);
+  private settle() { this.finish([...this.players].sort(this.cmp)[0]!.id); }
   private finish(winner: Pid) {
     const order = [...this.players].sort((a, b) => (a.id === winner ? -1 : b.id === winner ? 1 : this.cmp(a, b)));
-    const [w, second] = order, st = this.state;
+    const w = order[0]!, st = this.trip;
     const top = (f: (p: PlayerState) => number, min = 1) => { const m = [...this.players].sort((a, b) => f(b) - f(a))[0]!; return f(m) >= min ? m : null; };
     const titles: Title[] = [];
     const add = (p: PlayerState | null, icon: string, name: string, detail: (p: PlayerState) => string) => { if (p) titles.push({ icon, name, id: p.id, detail: detail(p) }); };
-    add(top((p) => p.stats.betrayals), 'snake', 'Kẻ phản bội', (p) => `Lừa khách ${p.stats.betrayals} lần`);
-    add(top((p) => p.stats.carried, 2), 'car', 'Tài xế bất đắc dĩ', (p) => `Chở ${p.stats.carried} hành khách`);
+    add(top((p) => p.stats.stolen, 5), 'magnet', 'Đạo chích', (p) => `Lấy của bạn bè ${p.stats.stolen} xu`);
+    add(top((p) => p.stats.hits, 2), 'snake', 'Kẻ phá làng', (p) => `Chơi xấu ${p.stats.hits} lần`);
     add(top((p) => p.stats.depHits), 'dep', 'Chúa tể ném dép', (p) => `Ném trúng ${p.stats.depHits} lần`);
-    add(top((p) => p.stats.suffered, 2), 'skull', 'Nạn nhân', (p) => `Bị chơi xấu ${p.stats.suffered} lần${p.stats.deaths ? `, gục ${p.stats.deaths} lần` : ''}`);
-    add(top((p) => p.stats.selfTrap), 'clown', 'Báo thủ', (p) => `Tự lái vào chỗ chết ${p.stats.selfTrap} lần`);
-    add(top((p) => p.stats.rides, 3), 'ticket', 'Ký sinh trùng', (p) => `Đi ké ${p.stats.rides} lần`);
+    add(top((p) => p.stats.suffered, 2), 'skull', 'Nạn nhân', (p) => `Bị chơi xấu ${p.stats.suffered} lần`);
+    add(top((p) => p.stats.lost, 10), 'clown', 'Nghiệp quật', (p) => `Rơi rớt ${p.stats.lost} xu dọc đường`);
+    add(top((p) => p.stats.steps, 20), 'car', 'Dân phượt', (p) => `Đi ${p.stats.steps} bước quanh chợ`);
     let nemesis: FinalView['nemesis'] = null;
     for (let i = 0; i < this.players.length; i++) for (let j = i + 1; j < this.players.length; j++) {
       const a = this.players[i]!.id, b = this.players[j]!.id, n = st.harm[a]![b]! + st.harm[b]![a]!;
       if (n >= 2 && n > (nemesis?.n ?? 0)) nemesis = { a, b, n };
     }
-    const by = this.duel ? 'duel' : !second || w!.points !== second.points ? 'points' : w!.mgWins !== second.mgWins ? 'mgWins' : 'souls';
     this.final = {
-      order: order.map((p) => ({ id: p.id, points: p.points, banked: p.points - (this.bonus[p.id] ?? 0), bonus: this.bonus[p.id] ?? 0, souls: p.souls, mgWins: p.mgWins })),
-      titles, harm: st.harm, nemesis, highlights: st.highlights.slice(-6), by,
+      order: order.map((p) => ({ id: p.id, points: p.points, cups: p.cups, coins: p.coins, mgWins: p.mgWins })),
+      titles, harm: st.harm, nemesis, highlights: st.highlights.slice(-6),
     };
-    this.mc = line(this.rng, 'end', w!.name);
+    this.mc = line(this.rng, 'end', w.name);
     this.mg = null; this.script = null; if (this.mode === 'quick') this.rank = null;
     this.go('end', 0);
   }
@@ -198,7 +185,7 @@ export class Match {
       return;
     }
     // Xét lại mỗi nhịp: có người rớt mạng hoặc cả hội bấm quá sớm thì vẫn đi tiếp đúng lúc
-    if (this.phase === 'mgIntro' && this.dur - this.t > 0.4) this.maybeSkip();
+    if ((this.phase === 'mgIntro' || this.phase === 'tour') && this.dur - this.t > 0.4) this.maybeSkip();
     if (this.t < this.dur) return;
     this.advance();
   }
@@ -212,17 +199,20 @@ export class Match {
     if (was !== Math.ceil(p.resume)) this.touch(); return true;
   }
   private cancelMg() {
-    this.pauseInfo = null; this.rank = null; this.mc = { text: 'Thiếu người, trò này hủy. Không ai được thưởng.', mood: 'calm' };
-    if (this.mode === 'minigame') { this.nextRound(); return; } this.endReward(); this.mc = { text: 'Thiếu người, trò vừa rồi hủy. Chơi tiếp trên bàn cờ.', mood: 'calm' }; this.touch();
+    this.pauseInfo = null; this.rank = null;
+    this.nextRound(); this.mc = { text: 'Thiếu người, trò vừa rồi hủy. Chơi tiếp nào.', mood: 'calm' }; this.touch();
   }
   private advance() {
     switch (this.phase) {
       case 'mgIntro': this.startCount(); break;
       case 'count': this.startMg(); break;
       case 'reward': this.endReward(); break;
-      case 'plan': this.startResolve(); break;
+      case 'tour': this.startOrder(); break;
+      case 'order': if (this.order.length) this.startLap(); else for (const p of this.players) this.rollOrder(p); break;
+      case 'turn': this.trip.roll(this.player(this.turn!)!); this.playback(); break;
       case 'resolve': this.endResolve(); break;
-      case 'choice': this.nextRound(); break;
+      case 'fork': this.trip.walk(this.trip.fork!.cells[0]); this.playback(); break;
+      case 'choice': this.endTurn(); break;
     }
   }
   /** Mọi người có mặt đã xong thì đi tiếp ngay, không bắt ai chờ. */
@@ -232,8 +222,8 @@ export class Match {
     const done =
       this.phase === 'mgIntro' ? this.t > 1 && all(this.mgIds, (p) => this.ready.has(p.id)) :
       this.phase === 'reward' ? all(every, (p) => this.ready.has(p.id) && !this.rank!.find((r) => r.id === p.id)?.pick) :
-      this.phase === 'plan' ? all(every, (p) => p.plan.locked) :
-      this.phase === 'choice' ? all(Object.keys(this.pending), () => false) || !this.waiting(Object.keys(this.pending)).length : false;
+      this.phase === 'tour' ? this.t > 2 && all(every, (p) => this.ready.has(p.id)) :
+      this.phase === 'choice' ? !this.trip.pending[this.turn!] : false;
     if (done) this.dur = Math.min(this.dur, this.t + 0.35);
   }
 
@@ -257,54 +247,36 @@ export class Match {
     return ok;
   }
   private apply(p: PlayerState, i: Input): boolean {
-    const other = (x: unknown): x is Pid => typeof x === 'string' && x !== p.id && !!this.player(x);
     const give = (it: ItemId, drop?: unknown) => {
       if (p.items.length < RULES.maxItems) { p.items.push(it); return true; }
       if (!Number.isInteger(drop) || !p.items[drop as number]) return false;
       p.items[drop as number] = it; return true;
     };
-    if (this.phase === 'mgIntro' || (this.phase === 'reward' && i.t === 'ready')) { if (i.t !== 'ready' || this.ready.has(p.id)) return false; this.ready.add(p.id); return true; }
+    if (this.phase === 'mgIntro' || this.phase === 'tour' || (this.phase === 'reward' && i.t === 'ready')) { if (i.t !== 'ready' || this.ready.has(p.id)) return false; this.ready.add(p.id); return true; }
     if (this.phase === 'reward' && i.t === 'pick') {
       const r = this.rank?.find((k) => k.id === p.id);
       if (!r?.pick?.includes(i.item) || !give(i.item, i.drop)) return false;
       r.pick = null; this.ready.add(p.id); return true;
     }
-    if (this.phase === 'plan') {
-      if (i.t === 'claim') { if (i.claim !== null && !['bank', 'item', 'trust', 'solo'].includes(i.claim)) return false; this.claims[p.id] = i.claim; return true; }
-      if (i.t !== 'plan') return false;
-      const n = { ...p.plan };
-      if (n.locked && i.locked !== false) return false;
-      if (i.move !== undefined) {
-        const m = i.move;
-        if (m === null) n.move = null;
-        else if (m.kind === 'drive' && routes(p.pos, p.dice).has(m.to)) n.move = { kind: 'drive', to: m.to };
-        else if (m.kind === 'ride' && other(m.on) && this.event !== 'noride' && (this.event === 'taxi' || p.tickets > 0)) n.move = { kind: 'ride', on: m.on };
-        else return false;
-      }
-      if (i.item !== undefined) { if (i.item !== null && !p.items.includes(i.item)) return false; if (i.item !== n.item) { n.target = null; n.cell = null; } n.item = i.item; }
-      if (i.target !== undefined) { if (i.target !== null && !other(i.target)) return false; n.target = i.target; }
-      if (i.cell !== undefined) { if (i.cell !== null && !(Number.isInteger(i.cell) && BOARD[i.cell])) return false; n.cell = i.cell; }
-      if (i.locked !== undefined) {
-        if (i.locked) {
-          if (!n.move) return false;
-          const aim = n.item && ITEMS[n.item].aim;
-          if ((aim === 'player' && !n.target) || (aim === 'cell' && n.cell === null)) return false;
-        }
-        n.locked = !!i.locked;
-      }
-      p.plan = n; return true;
+    if (this.phase === 'order') return i.t === 'roll' && this.rollOrder(p);
+    if (this.turn !== p.id) return false; const t = this.trip;
+    if (this.phase === 'turn') {
+      if (i.t === 'roll') { t.roll(p); this.playback(); return true; }
+      if (i.t !== 'use' || this.used || !t.canUse(p, i.item, i.target, i.cell, i.n)) return false;
+      this.used = i.item; t.use(p, i.item, i.target, i.cell, i.n); this.playback(true); return true;
     }
+    if (this.phase === 'fork') { if (i.t !== 'way' || !t.fork!.cells.includes(i.cell)) return false; t.walk(i.cell); this.playback(); return true; }
     if (this.phase === 'choice') {
-      const q = this.pending[p.id];
+      const q = t.pending[p.id];
       if (!q) return false;
       if (q.kind === 'shop' && i.t === 'buy') {
         if (i.item !== null) {
           const o = q.offers.find((k) => k.item === i.item);
-          if (!o || p.souls < o.price || !give(o.item, i.drop)) return false;
-          p.souls -= o.price;
+          if (!o || p.coins < o.price || !give(o.item, i.drop)) return false;
+          p.coins -= o.price;
         }
       } else if (q.kind === 'swap' && i.t === 'swap') { if (i.drop !== null && !give(q.item, i.drop)) return false; } else return false;
-      delete this.pending[p.id];
+      delete t.pending[p.id];
       return true;
     }
     return false;
@@ -313,17 +285,17 @@ export class Match {
   // ---------- góc nhìn ----------
   /** Trạng thái gửi cho đúng một người: phần chung + bí mật của riêng họ. */
   view(id: Pid | null): MatchView {
-    const me = id ? this.player(id) : undefined, showDice = this.phase === 'plan' || this.phase === 'resolve';
+    const me = id ? this.player(id) : undefined, t = this.trip;
     return {
-      match: this.id, mode: this.mode, rev: this.rev, phase: this.phase, endsIn: Math.max(0, this.dur - this.t), phaseDur: this.dur,
-      round: this.round, rounds: this.rounds, duel: this.duel, event: this.event, rain: this.rain,
-      traps: this.state.traps.map((t) => ({ ...t })),
+      match: this.id, mode: this.mode, rev: this.rev, step: this.step, phase: this.phase, endsIn: Math.max(0, this.dur - this.t), phaseDur: this.dur,
+      round: this.round, rounds: this.rounds,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, seat: p.seat, bot: p.bot, online: p.online, pos: p.pos, souls: p.souls, points: p.points, hp: p.hp, tickets: p.tickets,
-        itemCount: p.items.length, dice: showDice ? p.dice : 0, immune: p.immuneUntil >= this.round, claim: this.claims[p.id] ?? null, mgWins: p.mgWins,
-        ready: this.phase === 'plan' ? p.plan.locked : this.phase === 'choice' ? !this.pending[p.id] : this.ready.has(p.id),
+        id: p.id, name: p.name, seat: p.seat, bot: p.bot, online: p.online, pos: p.pos, dir: p.dir, coins: p.coins, cups: p.cups, slow: p.slow, points: p.points,
+        itemCount: p.items.length, mgWins: p.mgWins, ready: this.ready.has(p.id),
       })),
-      you: me ? { id: me.id, items: [...me.items], plan: { ...me.plan }, pick: this.rank?.find((r) => r.id === me.id)?.pick ?? null, pending: this.phase === 'choice' ? this.pending[me.id] ?? null : null } : null,
+      turn: this.turn, order: this.order, used: this.used, rolls: Object.fromEntries(Object.entries(this.rolls).map(([k, v]) => [k, [...v]])), cup: t.cup, pot: t.pot, bananas: t.bananas.map((b) => ({ ...b })),
+      fork: this.phase === 'fork' && t.fork ? { cells: [...t.fork.cells], left: t.fork.left } : null,
+      you: me ? { id: me.id, items: [...me.items], pick: this.rank?.find((r) => r.id === me.id)?.pick ?? null, pending: this.phase === 'choice' ? t.pending[me.id] ?? null : null } : null,
       mg: this.mgKind, mgPlayers: this.mgIds, solo: this.roles.solo ?? null, teams: this.roles.teams ?? null,
       pause: this.pauseInfo && { who: this.players.filter((p) => !p.online && this.mgIds.includes(p.id)).map((p) => p.id), left: Math.ceil(this.pauseInfo.resume || PAUSE.budgetMs / 1000 - this.pauseUsed), resume: this.pauseInfo.resume > 0 },
       rank: this.rank?.map((r) => ({ ...r, pick: r.id === id ? r.pick : null })) ?? null,

@@ -3,11 +3,13 @@ import { sfx } from './audio.ts';
 import { LocalSession } from './net/local.ts';
 import type { Session, SessionHooks } from './net/session.ts';
 import { present, stopPresent } from './present.ts';
+import { receive } from './social.ts';
 import { app, savedName, saveName } from './store.ts';
 
 const hooks: SessionHooks = {
   view: (v: MatchView) => present(v),
   lobby: (l: LobbyView) => { const { screen, view } = app.get(); app.set({ lobby: l, ...(l.playing || view ? {} : { screen: screen === 'home' ? 'room' : screen }) }); },
+  social: receive,
   link: (s) => { if (s === 'gone') { quit(); app.set({ error: 'Đã rời phòng vì mất kết nối quá lâu.' }); } else app.set({ link: s }); },
 };
 export function playBots(name: string, seat: number, setup: SetupId) {
@@ -34,7 +36,7 @@ export function quit() {
   stopPresent(); const wasOnline = app.get().session?.kind === 'online';
   app.get().session?.leave();
   if (wasOnline) history.replaceState(null, '', location.pathname);
-  app.set({ photos: [], session: null, view: null, lobby: null, mgv: null, aim: null, mc: null, notice: null, screen: 'home', link: 'ok', busy: '' });
+  app.set({ photos: [], map: false, chat: [], chatOpen: false, session: null, view: null, lobby: null, mgv: null, aim: null, mc: null, notice: null, screen: 'home', link: 'ok', busy: '' });
 }
 export const again = () => { sfx.click(); app.set({ photos: [] }); app.get().session?.again(); };
 

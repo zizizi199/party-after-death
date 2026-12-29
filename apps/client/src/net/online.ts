@@ -1,5 +1,5 @@
 import { Client, type Room } from '@colyseus/sdk';
-import type { Command, Input, LobbyView, MatchView, MgEvent, MgView } from '@pad/shared';
+import type { Command, Input, LobbyView, MatchView, MgEvent, MgView, Social } from '@pad/shared';
 import type { MgFrame, Session, SessionHooks } from './session.ts';
 import { Smoother } from './smooth.ts';
 
@@ -15,10 +15,11 @@ export class OnlineSession implements Session {
   private constructor(private room: Room, hooks: SessionHooks) {
     this.me = room.sessionId; this.sm = new Smoother(this.me);
     this.remember();
+    room.onMessage('social', (m: { id: string; s: Social }) => hooks.social?.(m.id, m.s));
     room.onMessage('lobby', (l: LobbyView) => hooks.lobby?.(l));
     room.onMessage('view', (v: MatchView) => {
       const o = this.view; if (v.match !== o?.match) this.seq = 0;
-      if (v.match !== o?.match || v.round !== o.round || v.duel !== o.duel || (v.phase !== o.phase && v.phase !== 'mg')) this.sm.reset();
+      if (v.match !== o?.match || v.round !== o.round || (v.phase !== o.phase && v.phase !== 'mg')) this.sm.reset();
       this.view = v; hooks.view(v);
     });
     room.onMessage('mg', (m: { t: number; v: MgView; e: MgEvent[] }) => { this.offset = Math.min(this.offset + 0.05, performance.now() - m.t); this.sm.push(m.t, m.v, m.e); });
@@ -36,6 +37,7 @@ export class OnlineSession implements Session {
     return new OnlineSession(await c.joinById(code, { name }), hooks);
   }
   lobby(t: 'seat' | 'ready' | 'bots' | 'setup' | 'start', v: unknown = null) { this.room.send(t, v); }
+  social(s: Social) { this.room.send('social', s); }
   again() { this.lobby('ready', true); }
   leave() { this.gone = true; store.set(null); void this.room.leave(); }
   send(i: Input) {

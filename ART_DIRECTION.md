@@ -86,3 +86,8 @@ Nền trong suốt hoặc một màu phẳng, nhân vật nhìn 3/4 sang phải,
 2. Chuyển đen trắng vẫn tách khỏi nền.
 3. Đặt cạnh ảnh mẫu thấy cùng một tay vẽ.
 4. Không quá ba cấp màu mỗi mảng.
+
+## Bàn cờ 3D (từ bản 0.8)
+
+Kiểu sách dựng hình: mặt đất là tranh vẽ tay trải lên mặt phẳng 3D (`tools/art/banco.js`), thành đường là viền xếp chồng, còn nhân vật, nhà, cúp là hình phẳng dựng đứng quay về máy quay (`tools/art/doi4.js`). Không dùng khối 3D, không đổ bóng kiểu nhựa.
+Thêm một ngôi nhà: vẽ trong `doi4.js`, khai báo ở `frames.js`, đặt chỗ trong `DECO` của `game/scenes/board.ts`, thêm đảo dưới chân ở `LANDS` của `banco.js`.

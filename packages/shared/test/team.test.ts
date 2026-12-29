@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AuctionGame, auctionSplit, FanGame, fanGuard, fanSaved, GrandpaGame, grandpaCatch, HotpotGame, KINDS, Match, PearlGame, pearlEnd, rankRewards, Rng, SIDES, TEAM_SET, KitchenGame, kitchenScore, lineup, newRoleBook, PalanquinGame, palanquinScore, PortraitGame, portraitScore, sameHints, SealGame, sealMerge, sealWin, ShuttleGame, shuttleHit, teamNight } from '../src/index.ts';
 
 const ids = ['a', 'b', 'c', 'd'], solo = { solo: 'a' }, run = (g: { tick(d: number): void }, s: number) => { for (let i = 0; i < Math.round(s * 20); i++) g.tick(0.05); };
-const pay = (keys: number[]) => { const r = rankRewards(Object.fromEntries(ids.map((x, i) => [x, keys[i]!])), ids, new Rng(1)); return ids.map((x) => r.find((k) => k.id === x)!.souls); };
+const pay = (keys: number[]) => { const r = rankRewards(Object.fromEntries(ids.map((x, i) => [x, keys[i]!])), ids, new Rng(1)); return ids.map((x) => r.find((k) => k.id === x)!.coins); };
 const fn: Record<string, (...a: never[]) => unknown> = {
   pearl: pearlEnd as never, grandpa: grandpaCatch as never, auction: auctionSplit as never, fan: ((p: number[], f: number[], t: (number | null)[]) => fanSaved(p, fanGuard(f, t))) as never,
   palanquin: palanquinScore as never, portrait: portraitScore as never, kitchen: kitchenScore as never, shuttle: shuttleHit as never, seal: sealMerge as never, sealWin: sealWin as never,
@@ -46,7 +46,7 @@ describe('trò một đấu ba', () => {
 describe('mất mạng trong bộ chơi theo đội', () => {
   const mk = (mode: 'quick' | 'minigame') => { const m = new Match(ids.map((id, seat) => ({ id, name: id, seat })), { seed: 3, mode, rounds: 1, kinds: ['fan'] }); while (m.phase !== 'mg') m.tick(0.05); return m; };
   it('dừng sau 2 giây, đủ người thì đếm 2 giây rồi chạy tiếp đúng chỗ', () => { const m = mk('minigame'); run(m, 1); m.setOnline('b', false); run(m, 1.9); expect(m.view('a').pause).toBeNull(); run(m, 0.3); const n = m.mg!.total; expect(m.view('a').pause).toMatchObject({ who: ['b'], resume: false }); run(m, 5); expect(m.mg!.total).toBe(n); m.setOnline('b', true); run(m, 1); expect(m.view('a').pause).toMatchObject({ resume: true }); run(m, 1.5); expect(m.view('a').pause).toBeNull(); expect(m.mg!.total).toBeGreaterThan(n); });
-  it('quá 12 giây thì hủy trò, không ai được thưởng', () => { const m = mk('quick'); m.setOnline('b', false); run(m, 14.5); expect(m.phase).toBe('plan'); expect(m.players.every((p) => p.souls === 0)).toBe(true); });
+  it('quá 12 giây thì hủy trò, không ai được thưởng', () => { const m = mk('quick'), was = m.players.map((p) => p.coins); m.setOnline('b', false); run(m, 14.5); expect(m.phase).toBe('turn'); expect(m.round).toBe(2); expect(m.players.map((p) => p.coins)).toEqual(was); });
   it.each(TEAM_SET)('%s: bot chơi hết trò, thắng thua chia đúng tổng 20', (k) => { for (let s = 1; s < 6; s++) { const m = new Match(ids.map((id, seat) => ({ id, name: id, seat, bot: true })), { seed: s, mode: 'minigame', rounds: 1, kinds: [k] }); let i = 0; while (!m.over && i++ < 4000) m.tick(0.05); expect(m.over).toBe(true); expect(m.players.reduce((a, p) => a + p.points, 0)).toBe(20); expect(SIDES[k]).toBeDefined(); } });
   it('đủ trò', () => expect(KINDS.length).toBe(20));
 });

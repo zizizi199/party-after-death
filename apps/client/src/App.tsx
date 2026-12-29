@@ -1,6 +1,8 @@
+import { isBoard } from '@pad/shared';
 import { useEffect, useRef } from 'react';
 import { resume } from './actions.ts';
 import { music, setMuted, unlock } from './audio.ts';
+import { bindSize } from './size.ts';
 import { bindKeys } from './game/input.ts';
 import { Stage } from './game/stage.ts';
 import { app, OFFLINE, useApp } from './store.ts';
@@ -10,6 +12,7 @@ import { IconButton } from './ui/kit.tsx';
 import { RulesButton } from './ui/Rules.tsx';
 import { Loading, Wipe } from './ui/Wipe.tsx';
 import { ref } from './game/ref.ts';
+import { SocialBar } from './ui/Social.tsx';
 import { Room } from './ui/Room.tsx';
 
 export function App() {
@@ -18,10 +21,10 @@ export function App() {
   useEffect(() => {
     const s = new Stage(host.current!, tags.current!); s.start(); ref.stage = s; Object.assign(window, { stage: s, app });
     if (!OFFLINE) void resume();
-    const un = bindKeys(), first = () => unlock();
+    const un = bindKeys(), fit = bindSize(), first = () => unlock();
     addEventListener('pointerdown', first); addEventListener('keydown', first);
     const stop = (e: Event) => e.preventDefault(); document.addEventListener('gesturestart', stop); document.addEventListener('contextmenu', stop);
-    return () => { ref.stage = null; s.dispose(); un(); removeEventListener('pointerdown', first); removeEventListener('keydown', first); document.removeEventListener('gesturestart', stop); document.removeEventListener('contextmenu', stop); };
+    return () => { ref.stage = null; s.dispose(); un(); fit(); removeEventListener('pointerdown', first); removeEventListener('keydown', first); document.removeEventListener('gesturestart', stop); document.removeEventListener('contextmenu', stop); };
   }, []);
   useEffect(() => { setMuted(muted); }, [muted]);
   useEffect(() => { music(screen !== 'home'); }, [screen]);
@@ -31,7 +34,8 @@ export function App() {
       {(screen === 'home' || screen === 'pick') && <Home />}
       {screen === 'room' && <Room />}
       {screen === 'game' && <Game />}
-      <div className={`corner ${view?.phase === 'mg' && touch ? 'play' : ''} ph-${screen === 'game' ? view?.phase : screen}`}>{view?.mode === 'quick' && ['plan', 'resolve', 'choice', 'reward'].includes(view.phase) && <RulesButton />}<IconButton icon={muted ? 'mute' : 'sound'} label={muted ? 'Bật tiếng' : 'Tắt tiếng'} onClick={() => app.set({ muted: !muted })} /></div>
+      {!view?.you?.pending && <div className={`corner ${view?.phase === 'mg' && touch ? 'play' : ''} ph-${screen === 'game' ? (isBoard(view?.phase) ? 'ban' : view?.phase) : screen}`}>{view?.mode === 'quick' && (isBoard(view.phase) || view.phase === 'reward') && <RulesButton />}<IconButton icon={muted ? 'mute' : 'sound'} label={muted ? 'Bật tiếng' : 'Tắt tiếng'} onClick={() => app.set({ muted: !muted })} /></div>}
+      {(screen === 'room' || (screen === 'game' && (isBoard(view?.phase) || view?.phase === 'reward' || view?.phase === 'end'))) && !view?.you?.pending && <SocialBar />}
       <Wipe />
       <Loading />
       {link === 'lost' && <Loading text="Mất mạng rồi. Đang nối lại, ghế của bạn vẫn còn…" />}

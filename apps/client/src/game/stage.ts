@@ -1,4 +1,4 @@
-import { KINDS, type BodyView, type MatchView, type MgEvent, type MgKind, SEATS } from '@pad/shared';
+import { isBoard, KINDS, type BodyView, type MatchView, type MgEvent, type MgKind, SEATS } from '@pad/shared';
 import * as THREE from 'three';
 import atlasData from '../assets/atlas.json';
 import atlasUrl from '../assets/atlas.webp';
@@ -8,6 +8,7 @@ import { quiet, sfx } from '../audio.ts';
 import { app, live } from '../store.ts';
 import { BG, type Bg, EDGE } from './bg.ts';
 import { Demo } from './demo.ts';
+import { Ground, VIEW } from './ground.ts';
 import { U, WU, wx, wy } from './units.ts';
 import { Actor } from './actor.ts';
 import { type Atlas, Batch } from './batch.ts';
@@ -35,7 +36,7 @@ import { HotpotScene } from './scenes/hotpot.ts';
 import { PearlScene } from './scenes/pearl.ts';
 
 THREE.ColorManagement.enabled = false; // tranh đã tô sẵn, giữ nguyên màu gốc
-const atlas = atlasData as unknown as Atlas, A = atlas.arena, B = atlas.ban;
+const atlas = atlasData as unknown as Atlas, A = atlas.arena, BAN = atlas.ban;
 /** Đơn vị hình vẽ đổi ra đơn vị sân. Nhân vật cao 1,62 đơn vị. */
 /** Cảnh của một minigame */
 export interface MgScene { reset(): void; play(m: never, ev: MgEvent[], dt: number, live: boolean): void; /** Chạm vào sân, toạ độ màn hình của cảnh */ tap?(x: number, y: number): void }
@@ -52,6 +53,8 @@ export class Stage {
   view = { x: 0, y: 0.3, h: 10 }; pan = { x: 0, y: 0 };
   /** Cảnh đặt đích máy quay ở đây mỗi khung */
   aim = { x: 0, y: 0.32, h: 10, free: false, speed: 4 };
+  /** Bàn cờ 3D */
+  ground = new Ground(); private get flat() { return this.bg === 'ban'; }
   tagT = 0; showRing = true; white = 0;
   /** Chụp canvas ngay sau khi vẽ khung này */
   capture: ((c: HTMLCanvasElement) => void) | null = null;
@@ -59,18 +62,18 @@ export class Stage {
   mg: Record<MgKind, MgScene> = { chicken: this.chicken, ferry: new FerryScene(this), brake: new BrakeScene(this), feast: new FeastScene(this), coffin: new RainScene(this), photo: new PhotoScene(this), odd: new OddScene(this), noodles: new NoodlesScene(this), hide: new HideScene(this), taxi: new TaxiScene(this), pearl: new PearlScene(this), hotpot: new HotpotScene(this), grandpa: new GrandpaScene(this), fan: new FanScene(this), auction: new AuctionScene(this), palanquin: new PalanquinScene(this), portrait: new PortraitScene(this), kitchen: new KitchenScene(this), shuttle: new ShuttleScene(this), seal: new SealScene(this) };
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, -1, 1, -10, 10);
   private bgMesh!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; private tex: Partial<Record<Bg, THREE.Texture>> = {}; private bg: Bg | '' = ''; private low!: THREE.Mesh;
-  private raf = 0; private last = 0; private ready = false; private slow = 0; private ratio = Math.min(2, devicePixelRatio || 1);
+  private ro: ResizeObserver; private raf = 0; private last = 0; private ready = false; private slow = 0; private ratio = Math.min(2, devicePixelRatio || 1);
   private flashEl = document.createElement('div');
   private marks = new Map<string, { el: HTMLElement; on: boolean }>();
   /** Nhãn chữ đặt theo một điểm trong cảnh; gọi mỗi khung, ngừng gọi là biến mất */
-  mark(key: string, text: string, x: number, y: number, cls = '') { let m = this.marks.get(key); if (!m) { const el = document.createElement('div'); this.tagHost.appendChild(el); m = { el, on: true }; this.marks.set(key, m); } m.on = true; if (m.el.textContent !== text) m.el.textContent = text; const c = `mark ${cls}`; if (m.el.className !== c) m.el.className = c; const [a, b] = this.px(x, y); m.el.style.transform = `translate(${a.toFixed(1)}px, ${b.toFixed(1)}px) translate(-50%, -50%)`; }
+  mark(key: string, text: string, x: number, y: number, cls = '') { let m = this.marks.get(key); if (!m) { const el = document.createElement('div'); this.tagHost.appendChild(el); m = { el, on: true }; this.marks.set(key, m); } m.on = true; if (m.el.textContent !== text) m.el.textContent = text; const c = `mark ${cls}`; if (m.el.className !== c) m.el.className = c; const [a0, b] = this.px(x, y), half = m.el.offsetWidth / 2 + 6, a = a0 > -40 && a0 < this.W + 40 ? Math.max(half, Math.min(this.W - half, a0)) : a0; m.el.style.transform = `translate(${a.toFixed(1)}px, ${b.toFixed(1)}px) translate(-50%, -50%)`; }
   private tags = new Map<string, HTMLElement>(); private says = new Map<string, HTMLElement>();
 
   constructor(private host: HTMLElement, private tagHost: HTMLElement) {
     this.r = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
-    this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.setClearColor(0x6a35a0);
+    this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.autoClear = false; this.r.setClearColor(0x6a35a0);
     host.appendChild(this.r.domElement); this.flashEl.className = 'flash'; host.appendChild(this.flashEl);
-    addEventListener('resize', this.resize); this.resize(); this.bindPointer();
+    this.ro = new ResizeObserver(this.resize); this.ro.observe(host); this.resize(); this.bindPointer();
     void this.load();
   }
   private async load() {
@@ -79,25 +82,28 @@ export class Stage {
     const quad = (o: number, m: THREE.MeshBasicMaterialParameters) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, ...m })); q.renderOrder = o; this.scene.add(q); return q; };
     this.low = quad(0, { color: new THREE.Color(0x4f2a93) }); this.bgMesh = quad(1, {});
     let done = 0; const step = <T>(p: Promise<T>, w: number) => p.then((t) => { done += w; app.set({ loaded: Math.min(0.98, done) }); return t; });
-    const [at, ga] = await Promise.all([step(get(atlasUrl), 0.62), step(get(BG.chicken), 0.14), step(get(BG.ban).then((t) => { this.tex.ban = t; }), 0.16), step(document.fonts.ready, 0.06)]);
+    const [at, ga] = await Promise.all([step(get(atlasUrl), 0.62), step(get(BG.chicken), 0.14), step(this.ground.load(get, BAN.w, BAN.h, BAN.tile, Math.min(8, this.r.capabilities.getMaxAnisotropy())), 0.16), step(document.fonts.ready, 0.06)]);
     at.anisotropy = 2; this.tex.chicken = ga;
     this.batch = new Batch(atlas, at); this.scene.add(this.batch.mesh);
     this.setBg('chicken'); this.ready = true; app.set({ loaded: 1 });
     const a2 = await get(atlas2Url); this.batch.addPage(atlas2Data as never, a2);
     for (const k of KINDS) if (!this.tex[k]) this.tex[k] = await get(BG[k]);
   }
-  hasBg(b: Bg) { return !!this.tex[b]; }
+  hasBg(b: Bg) { return b === 'ban' ? this.ground.ready : !!this.tex[b]; }
   private setBg(b: Bg) {
+    if (b === 'ban') { if (this.bg === b || !this.ground.ready) return; this.bg = b; this.cy = 0; this.k = 1; this.bgMesh.visible = this.low.visible = false; this.r.setClearColor(0x6a35a0); this.view = { x: 0, y: 0, h: VIEW }; return; }
     const t = this.tex[b]; if (this.bg === b || !t) return;
-    const S = b === 'ban' ? B : A; this.bg = b; this.cy = S.cy; this.k = S.k; this.bgW = S.w; this.bgH = S.h;
+    const S = A; if (this.flat) this.view = { x: 0, y: 0.3, h: 10 }; this.bg = b; this.bgMesh.visible = this.low.visible = true; this.cy = S.cy; this.k = S.k; this.bgW = S.w; this.bgH = S.h;
     const first = !this.bgMesh.material.map; this.bgMesh.material.map = t; if (first) this.bgMesh.material.needsUpdate = true;
     const tile = b === 'palanquin' ? 3 : 1; if (tile > 1 && t.wrapT !== THREE.RepeatWrapping) { t.wrapT = THREE.RepeatWrapping; t.repeat.y = tile; t.offset.y = -1; t.needsUpdate = true; } // cầu gỗ nối dài lên xuống cho màn hình dọc
     this.bgMesh.scale.set(S.w, -S.h * tile, 1); (this.low.material as THREE.MeshBasicMaterial).color.set(EDGE[b]?.[1] ?? 0x4f2a93); this.r.setClearColor(EDGE[b]?.[0] ?? 0x6a35a0); this.low.scale.set(90, -40, 1); this.low.position.y = 20 + S.h / 2 - 0.05;
   }
   private resize = () => { this.W = Math.max(1, this.host.clientWidth); this.H = Math.max(1, this.host.clientHeight); this.r.setPixelRatio(this.ratio); this.r.setSize(this.W, this.H); };
   start() { this.last = performance.now(); const loop = (now: number) => { this.raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; this.tick(now, dt); }; this.raf = requestAnimationFrame(loop); }
-  dispose() { cancelAnimationFrame(this.raf); removeEventListener('resize', this.resize); this.r.dispose(); this.r.domElement.remove(); }
+  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.r.dispose(); this.r.domElement.remove(); }
 
+  /** Một điểm trên sân ra chỗ vẽ: x, y, tỉ lệ, độ gần để xếp lớp. Ở bàn cờ 3D thì qua máy quay phối cảnh. */
+  P = (x: number, y: number): readonly [number, number, number, number] => (this.flat ? this.ground.at(x, y) : [x, this.toY(y), 1, y]);
   toY = (y: number) => y * this.k + this.cy;
   /** Đang chạy phần minh hoạ luật */
   demo: Demo | null = null;
@@ -119,13 +125,13 @@ export class Stage {
     const p = v?.phase;
     if (!v) this.lobby();
     else if (f && (p === 'mg' || p === 'count') && f.v.k === v.mg) { const m = f.v, show = m.stage === 'reveal' || m.stage === 'freeze' ? m.dur - m.left >= ({ ferry: 1.1, brake: 2.6, feast: 2.05, photo: 0.4, odd: 0.3, noodles: 0.2, hide: 1.1 } as Record<string, number>)[m.k]! : true; for (const id of Object.keys(m.score)) live.score[id] = m.score[id]! - (show ? 0 : ('delta' in m && m.delta?.[id]) || 0); live.left = f.v.left; this.hideOthers(v); this.mg[f.v.k].play(f.v as never, f.e, k, p === 'mg'); }
-    else if (p === 'plan' || p === 'resolve' || p === 'choice') this.board.play(v, k);
+    else if (isBoard(p)) this.board.play(v, k);
     else if (p === 'reward' || p === 'end') this.podium(v, k);
     else this.demo?.run(k);
     this.fx.step(k); if (!PLAIN.has(this.bg)) this.decor();
     for (const a of this.actors.values()) this.drawActor(a, k, v);
-    this.fx.draw(this.batch, U, this.toY);
-    this.camera(dt); this.batch.flush(); this.r.render(this.scene, this.cam); if (this.capture) { this.capture(this.r.domElement); this.capture = null; }
+    this.fx.draw(this.batch, U, this.P);
+    this.camera(dt); this.batch.flush(); this.r.clear(); if (this.flat) this.r.render(this.ground.scene, this.ground.cam); this.r.render(this.scene, this.cam); if (this.capture) { this.capture(this.r.domElement); this.capture = null; }
     const w = this.white > 0.01 ? String(this.white) : '0'; if (this.flashEl.style.opacity !== w) this.flashEl.style.opacity = w; this.white = 0; this.placeTags(v); quiet.on = false;
   }
 
@@ -133,14 +139,14 @@ export class Stage {
     const list = v ? v.players.map((p) => ({ id: p.id, seat: p.seat })) : (app.get().lobby?.members ?? []).map((m) => ({ id: m.id, seat: m.seat }));
     for (const [id, a] of this.actors) if (!list.some((p) => p.id === id && p.seat === a.seat)) this.actors.delete(id);
     for (const p of list) if (!this.actors.has(p.id)) { const a = new Actor(p.id, p.seat); a.hop = 2.4; this.actors.set(p.id, a); }
-    const key = v ? `${v.match}/${v.phase}/${v.round}/${v.duel}` : '';
+    const key = v ? `${v.match}/${v.phase}/${v.step}` : '';
     if (!v) { if (this.phase) for (const a of this.actors.values()) a.reset(); this.phase = ''; this.match = ''; this.setBg('chicken'); return; }
     if (v.match !== this.match) { this.match = v.match; live.score = {}; live.stats = {}; this.board.reset(); }
-    const ban = v.phase === 'plan' || v.phase === 'resolve' || v.phase === 'choice';
+    const ban = isBoard(v.phase);
     const mg = v.phase === 'mgIntro' || v.phase === 'count' || v.phase === 'mg'; this.setBg(ban ? 'ban' : mg ? v.mg! : 'chicken');
     if (key === this.phase) return;
-    const was = this.phase.split('/')[1]; this.phase = key; this.pan.x = this.pan.y = 0;
-    if (!(ban && (was === 'plan' || was === 'resolve')) && v.phase !== 'mg') for (const a of this.actors.values()) { a.reset(); a.play('idle'); }
+    const was = this.phase.split('/')[1]; this.phase = key; if (!ban || !app.get().map) this.pan.x = this.pan.y = 0;
+    if (!(ban && isBoard(was as never)) && v.phase !== 'mg') for (const a of this.actors.values()) { a.reset(); a.play('idle'); }
     if (v.phase === 'mgIntro') { live.score = {}; live.mad = false; live.holder = null; this.mg[v.mg!].reset(); app.set({ mgv: null }); }
     if (v.phase === 'count') { this.tagT = 6; this.mg[v.mg!].reset(); for (const a of this.actors.values()) { a.hop = 1.6; a.vhop = 4; } }
     if (v.phase === 'mg') { sfx.go(); if (was !== 'count') this.mg[v.mg!].reset(); }
@@ -223,18 +229,18 @@ export class Stage {
     sfx.bump(big);
   }
   private drawActor(a: Actor, dt: number, v: MatchView | null) {
-    a.t += dt; a.spring(dt); a.flash = Math.max(0, a.flash - dt * 9); a.burnt = Math.max(0, a.burnt - dt);
+    a.t += dt; a.spring(dt); a.emoT -= dt; if (a.say && (a.sayT -= dt) < 0) a.say = ''; a.flash = Math.max(0, a.flash - dt * 9); a.burnt = Math.max(0, a.burnt - dt);
     a.turn += (a.dir - a.turn) * Math.min(1, dt * 24);
     if (a.anim === 'idle') { a.blink -= dt; if (a.blink < -0.12) a.blink = 1.8 + Math.random() * 3; }
     const pod = v?.phase === 'end' || v?.phase === 'reward', base = pod ? (PODIUM[Math.max(0, this.order(v!).indexOf(a.id))] ?? 0) * U : 0;
     if (a.hop > 0 || a.vhop > 0) { a.vhop -= 26 * dt; a.hop += a.vhop * dt; if (a.hop <= 0) { a.hop = 0; a.vhop = 0; a.kick(-9); if (!a.hide) { this.fx.add('fx.dust', 5, a.x, a.y + 0.03, { h: base, s: 0.8 * a.size }); sfx.land(); } } }
     if (a.hide) return;
-    const S = U * a.size * this.charScale, y = this.toY(a.y), me = a.id === this.me;
-    if (!a.drop) this.batch.push({ z: pod ? a.y - 0.005 : -40, f: 'shadow.0.0', x: a.x, y: y - base, s: S * (1 - Math.min(0.5, a.hop * 0.12)) });
-    if (me && !pod && this.showRing && !a.drop) this.batch.push({ z: -39, f: 'ring.0.0', x: a.x, y, s: S * (1 + Math.sin(this.time * 5) * 0.03), tint: hex(SEATS[a.seat]!.color) });
+    const [x, y, q, d] = this.P(a.x, a.y), S = U * a.size * this.charScale * q, me = a.id === this.me, fl = this.flat ? Math.sin(this.ground.look.pitch) / 0.62 : 1;
+    if (!a.drop) this.batch.push({ z: pod ? a.y - 0.005 : -40, f: 'shadow.0.0', x, y: y - base, s: S * (1 - Math.min(0.5, (a.hop + a.lift) * 0.12)), sy: fl });
+    if (me && !pod && this.showRing && !a.drop) this.batch.push({ z: -39, f: 'ring.0.0', x, y, s: S * (1 + Math.sin(this.time * 5) * 0.03), sy: fl, tint: hex(SEATS[a.seat]!.color) });
     const st = a.hop > 0 ? Math.min(0.14, -a.vhop * 0.012) : 0, t = 1 - Math.min(1, a.burnt * 1.4) * 0.72;
-    this.batch.push({ z: a.drop ? -20 : a.y, f: a.frame(), x: a.x, y: y - base - a.hop - a.lift * 0.75 + a.drop, s: S, sx: a.turn * (1 - (a.sq + st) * 0.75), sy: 1 + a.sq + st, rot: a.rot, piv: a.rot ? 90 : 0, flash: a.flash * 0.85, a: a.drop > 1.2 ? Math.max(0, 1 - (a.drop - 1.2) * 1.6) : 1, tint: t < 1 ? [t, t * 0.92, t] : undefined });
-    if (a.anim === 'dizzy') for (let j = 0; j < 3; j++) { const g = this.time * 6 + (j * Math.PI * 2) / 3; this.batch.push({ z: a.y + (Math.sin(g) > 0 ? 0.02 : -0.02), f: 'fx.star.0', x: a.x + Math.cos(g) * 0.55 * a.size, y: y - base - 1.55 * a.size * this.charScale + Math.sin(g) * 0.16, s: S * 0.72, rot: g }); }
+    this.batch.push({ z: a.drop ? -20 : a.lift > 0.3 ? 56 : d, f: a.frame(), x, y: y - base - (a.hop + a.lift * 0.75 - a.drop) * q, s: S, sx: a.turn * (1 - (a.sq + st) * 0.75), sy: 1 + a.sq + st, rot: a.rot, piv: a.rot ? 90 : 0, flash: a.flash * 0.85, a: a.drop > 1.2 ? Math.max(0, 1 - (a.drop - 1.2) * 1.6) : 1, tint: t < 1 ? [t, t * 0.92, t] : undefined });
+    if (a.anim === 'dizzy') for (let j = 0; j < 3; j++) { const g = this.time * 6 + (j * Math.PI * 2) / 3; this.batch.push({ z: d + (Math.sin(g) > 0 ? 0.02 : -0.02), f: 'fx.star.0', x: x + Math.cos(g) * 0.55 * a.size * q, y: y - base + (-1.55 * a.size * this.charScale + Math.sin(g) * 0.16) * q, s: S * 0.72, rot: g }); }
   }
   private decor() {
     const t = this.time, L = (x: number, y: number, s: number, p: number) => this.batch.push({ z: -60, f: 'lantern.big.0', x, y, s: U * s, rot: Math.sin(t * 1.5 + p) * 0.11 });
@@ -246,25 +252,30 @@ export class Stage {
   /** Diêm Vương sau bàn xử án */
   king(x: number, y: number, s: number, mood: string, talk: boolean) { const f = mood === 'laugh' ? 10 : mood === 'angry' ? 9 : talk ? 8 : 2.5; this.batch.push({ z: y, f: `vua.${mood}.${Math.floor(this.time * f) % 4}`, x, y: this.toY(y), s: U * s }); }
   /** Chữ bay lên tại một điểm trên sân */
-  pop(text: string, icon: string, x: number, y: number, kind: 'good' | 'bad' | 'info' = 'info', delay = 0) {
+  pop(text: string, icon: string, x: number | (() => readonly [number, number]), y: number, kind: 'good' | 'bad' | 'info' = 'info', delay = 0) {
     const el = document.createElement('div'); el.className = `pop ${kind}`; el.style.animationDelay = `${delay}s`;
     if (icon) { const i = document.createElement('img'); i.src = icon; i.alt = ''; el.appendChild(i); } if (text) { const b = document.createElement('b'); b.textContent = text; el.appendChild(b); }
-    const place = () => { const [a, b] = this.px(x, y); el.style.left = `${a}px`; el.style.top = `${b}px`; }; place(); this.tagHost.appendChild(el);
+    const place = () => { const [a, b] = typeof x === 'number' ? this.px(x, y) : this.px(...x()); el.style.left = `${a}px`; el.style.top = `${b}px`; }; place(); this.tagHost.appendChild(el);
     const t = setInterval(place, 40); setTimeout(() => { clearInterval(t); el.remove(); }, 1500 + delay * 1000);
   }
   private camera(dt: number) {
+    if (this.flat) { // máy quay thật nằm ở Ground, lớp sprite đứng yên trước ống kính
+      this.shake *= Math.exp(-dt * 9); const q = this.shake; this.ground.aim(this.aspect, this.time, Math.sin(this.time * 71) * q, Math.cos(this.time * 83) * q); const h = VIEW / 2, w = h * this.aspect; Object.assign(this.view, { x: 0, y: 0, h: VIEW }); Object.assign(this.cam, { left: -w, right: w, top: -h, bottom: h }); this.cam.updateProjectionMatrix(); return;
+    }
     const c = this.view, a = this.aim, asp = this.aspect; let h = a.h; if (h * asp > this.bgW) h = this.bgW / asp;
     const k = 1 - Math.exp(-dt * a.speed), tx = a.x + this.pan.x, ty = a.y + this.pan.y; c.x += (tx - c.x) * k; c.y += (ty - c.y) * k; c.h += (h - c.h) * k;
     if (asp > 1) { const mx = Math.max(0, (this.bgW - c.h * asp) / 2), my = Math.max(0, (this.bgH - c.h) / 2); c.x = Math.max(-mx, Math.min(mx, c.x)); c.y = Math.max(-my - (this.small ? 1.7 : 0), Math.min(my + (a.free ? 4 : 0), c.y)); }
     this.shake *= Math.exp(-dt * 9); const q = this.shake, ox = Math.sin(this.time * 71) * q, oy = Math.cos(this.time * 83) * q;
     const hh = c.h / 2, hw = hh * asp; this.cam.left = c.x - hw + ox; this.cam.right = c.x + hw + ox; this.cam.top = c.y - hh + oy; this.cam.bottom = c.y + hh + oy; this.cam.updateProjectionMatrix();
   }
+  /** Điểm chạm trên màn hình ra toạ độ lớp sprite */
+  private world(x: number, y: number): [number, number] { const r = this.host.getBoundingClientRect(), s = this.view.h / this.H; return [(x - r.left - this.W / 2) * s + this.view.x, (y - r.top - this.H / 2) * s + this.view.y]; }
   /** Chạm vào sân: chọn ô, chọn người. Kéo để dời bản đồ khi đang chọn đường. */
   private bindPointer() {
     let id = -1, x0 = 0, y0 = 0, px = 0, py = 0, far = false; const h = this.host;
-    h.addEventListener('pointerdown', (e) => { if (app.get().view?.phase !== 'plan' && app.get().view?.phase !== 'mg') return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; px = this.pan.x; py = this.pan.y; far = false; });
-    addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.hypot(dx, dy) > 10) far = true; if (far && app.get().view?.phase === 'plan') { const s = this.view.h / this.H; this.pan.x = Math.max(-9, Math.min(9, px - dx * s)); this.pan.y = Math.max(-5, Math.min(5, py - dy * s)); this.view.x += (this.aim.x + this.pan.x - this.view.x) * 0.6; } });
-    addEventListener('pointerup', (e) => { if (e.pointerId !== id) return; id = -1; if (!far) { const s = this.view.h / this.H; const X = (e.clientX - this.W / 2) * s + this.view.x, Y = (e.clientY - this.H / 2) * s + this.view.y, v = app.get().view; if (v?.phase === 'plan') this.board.tap(X, Y); else if (v?.phase === 'mg') this.mg[v.mg!].tap?.(X, Y); } });
+    h.addEventListener('pointerdown', (e) => { if (!isBoard(app.get().view?.phase) && app.get().view?.phase !== 'mg') return; id = e.pointerId; x0 = e.clientX; y0 = e.clientY; px = this.pan.x; py = this.pan.y; far = false; });
+    addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (Math.hypot(dx, dy) > 10) far = true; if (far && this.flat) { const [a, b] = this.ground.pick(...this.world(x0, y0)), [c, d] = this.ground.pick(...this.world(e.clientX, e.clientY)); this.pan.x = Math.max(-15, Math.min(15, px + a - c)); this.pan.y = Math.max(-10, Math.min(10, py + b - d)); } });
+    addEventListener('pointerup', (e) => { if (e.pointerId !== id) return; id = -1; if (!far) { const [X, Y] = this.world(e.clientX, e.clientY), v = app.get().view; if (this.flat) this.board.tap(X, Y); else if (v?.phase === 'mg') this.mg[v.mg!].tap?.(X, Y); } });
   }
   /** Tên người chơi là chữ HTML đặt theo vị trí nhân vật nên luôn nét. */
   private placeTags(v: MatchView | null) {
@@ -272,16 +283,16 @@ export class Stage {
     const names = v ? v.players : app.get().lobby?.members ?? [];
     for (const m of [this.tags, this.says]) for (const [id, el] of m) if (!names.some((n) => n.id === id)) { el.remove(); m.delete(id); }
     const put = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, var(--ty, 0))`; };
-    const pod = v?.phase === 'end' || v?.phase === 'reward', mg = v?.phase === 'mg' && ['chicken', 'coffin', 'photo'].includes(v.mg!), bare = (v?.phase === 'mg' && v.mg === 'feast') || (!!v && ['mgIntro', 'count', 'mg'].includes(v.phase) && ['brake', 'taxi', 'hide', 'odd', 'noodles'].includes(v.mg!));
+    const pod = v?.phase === 'end' || v?.phase === 'reward', tour = v?.phase === 'tour', mg = v?.phase === 'mg' && ['chicken', 'coffin', 'photo'].includes(v.mg!), bare = (v?.phase === 'mg' && v.mg === 'feast') || (!!v && ['mgIntro', 'count', 'mg'].includes(v.phase) && ['brake', 'taxi', 'hide', 'odd', 'noodles'].includes(v.mg!));
     const used: [number, number][] = [];
     for (const n of names) {
       const a = this.actors.get(n.id); if (!a) continue;
       let el = this.tags.get(n.id); if (!el) { el = document.createElement('div'); this.tagHost.appendChild(el); this.tags.set(n.id, el); }
-      const me = n.id === this.me, off = bare || (a.hide && !a.tag) || a.hop > 0.35 || a.drop > 0, cls = `tag${me ? ' me' : mg && this.tagT <= 0 ? ' dim' : ''}${off ? ' off' : ''}`;
+      const me = n.id === this.me, off = bare || tour || (a.hide && !a.tag) || a.hop > 0.35 || a.drop > 0, cls = `tag${me ? ' me' : mg && this.tagT <= 0 ? ' dim' : ''}${off ? ' off' : ''}`;
       if (el.className !== cls) el.className = cls; if (el.textContent !== n.name) el.textContent = n.name; el.style.setProperty('--c', SEATS[n.seat]!.color); a.tag = false;
-      const [x, y] = this.px(a.x, this.toY(a.y) + (pod ? 0.2 : 0.14)); put(el, x, y);
+      const [ax, ay, q] = this.P(a.x, a.y), [x, y] = this.px(ax, ay + (pod ? 0.2 : 0.14) * q); put(el, x, y);
       let s = this.says.get(n.id); if (!s && a.say) { s = document.createElement('div'); this.tagHost.appendChild(s); this.says.set(n.id, s); }
-      if (s) { const c = `say${a.say && !a.hide ? '' : ' off'}`; if (s.className !== c) s.className = c; const line = `${n.name}: ${a.say}`; if (a.say && s.textContent !== line) { s.textContent = line; s.style.setProperty('--c', SEATS[n.seat]!.color); } const [p, q] = this.px(a.x, this.toY(a.y) - 1.66 * this.charScale * a.size); const X = Math.max(104, Math.min(this.W - 104, p)); let Y = q; if (a.say && !a.hide) { for (const [i, j] of used) if (Math.abs(X - i) < 190 && Math.abs(Y - j) < 50) Y = j - 52; used.push([X, Y]); } put(s, X, Y); }
+      if (s) { const c = `say${a.say && (!a.hide || this.flat) ? '' : ' off'}`; if (s.className !== c) s.className = c; const line = `${n.name}: ${a.say}`; if (a.say && s.textContent !== line) { s.textContent = line; s.style.setProperty('--c', SEATS[n.seat]!.color); } const [sx, sy] = this.px(ax, ay - (pod ? (PODIUM[Math.max(0, this.order(v!).indexOf(a.id))] ?? 0) * U : 0) - (1.66 * this.charScale * a.size + a.hop) * q); const X = Math.max(104, Math.min(this.W - 104, sx)); let Y = sy; if (a.say && (!a.hide || this.flat)) { for (const [i, j] of used) if (Math.abs(X - i) < 190 && Math.abs(Y - j) < 50) Y = j - 52; used.push([X, Y]); } put(s, X, Y); }
     }
   }
 }

@@ -19,7 +19,7 @@ for (const [k, f] of [['+nha', 'san-nha'], ['+quan', 'san-quan'], ['+vuon', 'san
 // Đường đi vẽ theo đúng toạ độ ô trong luật chơi
 const src = readFileSync(join(dir, '../../packages/shared/src/board.ts'), 'utf8');
 const cells = [...src.matchAll(/c\('(\w+)', (-?[\d.]+), (-?[\d.]+), ([\d, ]+)\)/g)].map((m) => ({ type: m[1], x: +m[2], y: +m[3], next: m[4].split(',').map((n) => +n - 1) }));
-save('ban-co.webp', await pg.evaluate((o) => window.bakeBoard(o), cells));
+(await pg.evaluate((o) => window.bakeBoard(o), cells)).forEach((u, i) => save(['ban-co', 'ban-co-vien', 'ban-co-nuoc'][i] + '.webp', u));
 for (const [k, u] of Object.entries(await pg.evaluate(() => window.bakeIcons()))) save(`icons/${k}.webp`, u);
 mkdirSync(join(out, '../../public'), { recursive: true });
 save('../../public/ca-hoi.webp', await pg.evaluate(() => window.bakeXe()));

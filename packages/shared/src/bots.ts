@@ -1,10 +1,10 @@
-import { BOARD, distance, routes, slide } from './board.ts';
-import { ITEMS, RULES } from './constants.ts';
+import { BOARD, exits, pathTo, travel } from './board.ts';
+import { RULES } from './constants.ts';
 import type { Match } from './match.ts';
 import { BrakeGame, cellOf, cellPos, CFG, ChickenGame, FeastGame, feastSeat, FerryGame, PhotoGame, RainGame, OddGame, NoodlesGame, HideGame, TaxiGame, PearlGame, HotpotGame, inPot, PalanquinGame, PortraitGame, KitchenGame, ShuttleGame, SealGame, sealCells, GrandpaGame, FanGame, AuctionGame } from './minigames/index.ts';
-import type { PlayerState } from './resolve.ts';
+import type { PlayerState } from './trip.ts';
 import type { Rng } from './rng.ts';
-import type { ClaimId, ItemId, Pid } from './types.ts';
+import type { Pid } from './types.ts';
 
 /** Bot tập luyện: chơi vừa phải, thỉnh thoảng hứa lèo. Chỉ dùng thông tin người chơi thật cũng thấy. */
 export class Bot {
@@ -23,73 +23,49 @@ export class Bot {
     else if (m.phase === 'reward') {
       const r = m.rank?.find((k) => k.id === this.id);
       if (r?.pick) m.input(this.id, { t: 'pick', item: r.pick[0]!, drop: 0 }); else m.input(this.id, { t: 'ready' });
-    } else if (m.phase === 'plan') this.plan(m, me);
+    } else if (m.phase === 'tour') m.input(this.id, { t: 'ready' });
+    else if (m.phase === 'order') m.input(this.id, { t: 'roll' });
+    else if (m.turn !== this.id) return;
+    else if (m.phase === 'turn') { if (!m.used && this.rng.chance(0.85) && this.item(m, me)) return; m.input(this.id, { t: 'roll' }); }
+    else if (m.phase === 'fork') m.input(this.id, { t: 'way', cell: this.way(m, me) });
     else if (m.phase === 'choice') {
-      const q = m.pending[this.id];
-      if (q?.kind === 'swap') m.input(this.id, { t: 'swap', drop: null });
+      const q = m.trip.pending[this.id];
+      if (q?.kind === 'swap') m.input(this.id, { t: 'swap', drop: this.rng.chance(0.4) ? this.rng.int(0, 2) : null });
       if (q?.kind === 'shop') {
-        const o = q.offers.filter((k) => k.price <= me.souls - 2)[0];
-        m.input(this.id, { t: 'buy', item: o && me.items.length < RULES.maxItems && this.rng.chance(0.75) ? o.item : null });
+        // Đủ tiền mua cúp thì không tiêu lạm vào
+        const o = this.rng.shuffle(q.offers.filter((k) => k.price <= me.coins && (me.coins < RULES.cupPrice || me.coins - k.price >= RULES.cupPrice)))[0];
+        m.input(this.id, { t: 'buy', item: o && me.items.length < RULES.maxItems && this.rng.chance(0.7) ? o.item : null });
       }
     }
   }
 
-  private value(m: Match, p: PlayerState, cell: number, ext: boolean): number {
-    const t = BOARD[cell]!.type, left = m.rounds - m.round;
-    let v = 0;
-    if (t === 'bank') v = Math.floor(p.souls / 5) * (left <= 1 ? 7 : 5.5) + 0.5;
-    else if (t === 'soul') v = 3; else if (t === 'item') v = 2.5; else if (t === 'shop') v = p.souls >= 4 ? 2 : 0.3; else if (t === 'event') v = 1;
-    else if (t === 'burn') v = ext ? 0.5 : p.hp <= 3 ? -7 : -2;
-    else if (t === 'toll') v = ext ? 0.5 : -Math.min(4, p.souls);
-    else if (t === 'trap') { const tr = m.state.traps.find((k) => k.cell === cell)!; v = !tr.on ? 2 : ext ? 1 : -3 - (p.hp <= 3 ? 5 : 0); }
-    if (m.rain.includes(cell)) v += 3;
-    return v;
+  /** Chọn đường: có tiền thì đi về phía cúp, chưa có thì né ô mất tiền */
+  private way(m: Match, me: PlayerState) {
+    const { cells, left } = m.trip.fork!, rich = me.coins >= RULES.cupPrice, v = (c: number) => {
+      const d = 1 + travel(c, m.trip.cup, me.dir); let end = c; for (let i = 1; i < left; i++) end = exits(end, me.dir)[0]!;
+      return (rich ? -d * 2 : 0) + ({ coin: 3, item: 3, bank: 2, event: 1, toll: -3, burn: -4, shop: 1 } as Record<string, number>)[BOARD[end]!.type]! + this.rng.range(0, 2.5);
+    };
+    const s = cells.map((c) => v(c) || 0); return cells[s.indexOf(Math.max(...s))]!;
   }
-
-  private plan(m: Match, me: PlayerState) {
-    const opts = [...routes(me.pos, me.dice).keys()];
-    if (this.did === 0) {
-      this.did = 1;
-      const best = Math.max(...opts.map((o) => this.value(m, me, o, false))), bank = opts.some((o) => BOARD[o]!.type === 'bank');
-      const claim: ClaimId | null = bank && this.rng.chance(0.7) ? 'bank' : best > 2 && this.rng.chance(0.4) ? 'item' : this.rng.chance(0.4) ? 'trust' : this.rng.chance(0.3) ? 'solo' : null;
-      if (claim) m.input(this.id, { t: 'claim', claim });
-      this.wait = this.rng.range(1.5, 4);
-      return;
+  /** Dùng một món nếu thấy có lợi; trả về đã dùng hay chưa */
+  private item(m: Match, me: PlayerState): boolean {
+    const t = m.trip, foes = m.players.filter((p) => p !== me), toCup = (p: PlayerState) => travel(p.pos, t.cup, p.dir), rich = me.coins >= RULES.cupPrice, mine = toCup(me);
+    const lead = [...foes].sort((a, b) => b.cups * 30 + b.coins - a.cups * 30 - a.coins)[0]!, money = [...foes].sort((a, b) => b.coins - a.coins)[0]!, near = foes.filter((p) => p.coins >= RULES.cupPrice).sort((a, b) => toCup(a) - toCup(b))[0];
+    for (const it of this.rng.shuffle(me.items)) {
+      const go = (target?: Pid, cell?: number, n?: number) => m.input(this.id, { t: 'use', item: it, target, cell, n });
+      if (it === 'plus' && ((rich && mine > 5 && mine < 17) || this.rng.chance(0.25)) && go()) return true;
+      if (it === 'cheat' && rich && mine <= 12 && go(undefined, undefined, mine)) return true;
+      if (it === 'magnet' && money.coins >= 4 && go(money.id)) return true;
+      if (it === 'swap') { const g = foes.filter((p) => toCup(p) + 4 < mine)[0]; if (rich && g && go(g.id)) return true; }
+      if (it === 'reverse') { if (rich && travel(me.pos, t.cup, me.dir > 0 ? -1 : 1) + 6 < mine && go(me.id)) return true; if (near && toCup(near) < 10 && go(near.id)) return true; }
+      if (it === 'minus' && near && toCup(near) < 13 && go(near.id)) return true;
+      if (it === 'dep' && go((near ?? lead).id)) return true;
+      if (it === 'tow' && near && toCup(near) < mine - 4 && go(near.id)) return true;
+      if (it === 'pick') { const g = this.rng.shuffle(foes.filter((p) => p.items.length))[0]; if (g && go(g.id)) return true; }
+      if (it === 'banana') { const g = near ?? lead, way = pathTo(g.pos, t.cup, g.dir), c = way[Math.min(way.length - 2, this.rng.int(2, 6))]; if (c !== undefined && go(undefined, c)) return true; }
+      if ((it === 'movecup' || it === 'mix') && near && toCup(near) < 8 && !(rich && mine < 8) && go()) return true;
     }
-    if (me.plan.locked) return;
-    let move: { kind: 'drive'; to: number } | { kind: 'ride'; on: Pid }, best = -99, to = opts[0]!, ext = false;
-    for (const o of opts) for (const e of me.items.includes('ext') ? [false, true] : [false]) { const v = this.value(m, me, o, e) - (e ? 1 : 0) + this.rng.range(0, 0.8); if (v > best) { best = v; to = o; ext = e; } }
-    // Có bình cứu hỏa và một lối ra chỗ chết: thỉnh thoảng lừa khách
-    const evil = opts.filter((o) => ['burn', 'toll'].includes(BOARD[o]!.type) || m.state.traps.some((t) => t.cell === o && t.on));
-    if (me.items.includes('ext') && evil.length && this.rng.chance(0.45)) { to = this.rng.pick(evil); ext = true; best = 9; }
-    move = { kind: 'drive', to };
-    const canRide = m.event === 'taxi' || (m.event !== 'noride' && me.tickets > 0);
-    if (canRide && best < 9) {
-      let rb = best + (m.event === 'taxi' ? 0 : 0.8), on: Pid | null = null;
-      for (const p of m.players) if (p !== me) {
-        const os = [...routes(p.pos, p.dice).keys()].map((o) => this.value(m, me, o, false)), c = m.claims[p.id];
-        // Đoán tài xế sẽ chọn gì: phần lớn chọn tốt cho mình, lời hứa làm tăng lòng tin
-        const v = Math.max(...os) * (c === 'bank' || c === 'item' ? 0.85 : c === 'solo' ? 0.3 : 0.6) + (os.reduce((a, b) => a + b, 0) / os.length) * 0.25 + this.rng.range(-0.6, 0.8);
-        if (v > rb) { rb = v; on = p.id; }
-      }
-      if (on) { move = { kind: 'ride', on }; ext = false; }
-    }
-    const plan = { t: 'plan' as const, move, item: null as ItemId | null, target: null as Pid | null, cell: null as number | null, locked: true };
-    const foes = m.players.filter((p) => p !== me), lead = [...foes].sort((a, b) => b.points * 5 + b.souls - a.points * 5 - a.souls)[0]!, rich = [...foes].sort((a, b) => b.souls - a.souls)[0]!;
-    if (ext) plan.item = 'ext';
-    else if (me.items.length && this.rng.chance(0.75)) {
-      const it = this.rng.pick(me.items);
-      if (it === 'magnet') { if (rich.souls >= 2) { plan.item = it; plan.target = rich.id; } }
-      else if (it === 'phao') {
-        const s = BOARD.map((_, c) => foes.filter((p) => distance(p.pos, c) <= RULES.phaoRange).length), b = Math.max(...s);
-        if (b > 0) { plan.item = it; plan.cell = s.indexOf(b); }
-      } else if (it === 'banana') {
-        const v = foes.find((p) => [...routes(p.pos, p.dice).values()].some((r) => this.value(m, p, slide(r, 2).at(-1)!, false) < 0));
-        if (v) { plan.item = it; plan.target = v.id; }
-      } else if (ITEMS[it].aim === 'player') { plan.item = it; plan.target = this.rng.chance(0.6) ? lead.id : this.rng.pick(foes).id; }
-      else if (it === 'shield') plan.item = it;
-    }
-    m.input(this.id, plan);
+    return false;
   }
 
   // ---------- minigame ----------

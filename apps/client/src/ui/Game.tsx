@@ -1,3 +1,4 @@
+import { isBoard } from '@pad/shared';
 import { useState } from 'react';
 import { useApp } from '../store.ts';
 import { BoardHud, Choice, Dock, Mc, Notice, Reward } from './BoardUi.tsx';
@@ -8,17 +9,17 @@ import { Result } from './Result.tsx';
 export function Game() {
   const { view } = useApp();
   if (!view) return null;
-  const p = view.phase, mg = p === 'mgIntro' || p === 'count' || p === 'mg', board = p === 'plan' || p === 'resolve' || p === 'choice', key = `${view.match}/${view.round}/${view.duel}`;
+  const p = view.phase, mg = p === 'mgIntro' || p === 'count' || p === 'mg', board = isBoard(p), key = `${view.match}/${view.round}`;
   return (
     <main className={`game ph-${p}`}>
       {mg && p !== 'mgIntro' && <MgHud key={`h${key}`} view={view} />}{board && <BoardHud view={view} />}
       {p === 'mgIntro' && <Intro view={view} />}
-      {p === 'count' && <Count />}
+      {p === 'count' && <Count view={view} />}
       {p === 'mg' && <MgPanels key={`m${key}`} view={view} />}
       {p === 'reward' && <Reward key={`r${key}`} view={view} fmt={fmt(view.mg)} />}
       {board && <><Mc /><Notice /></>}
-      {p === 'plan' && <Dock key={`d${key}`} view={view} />}
-      {p === 'choice' && <Choice view={view} />}
+      {board && <Dock key={`d${view.match}`} view={view} />}
+      {p === 'choice' && <Choice key={`c${view.step}`} view={view} />}
       {p === 'end' && <Result view={view} />}
       {p === 'mgIntro' && <Rotate />}
     </main>

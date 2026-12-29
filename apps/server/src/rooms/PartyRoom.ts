@@ -1,11 +1,11 @@
 import { type Client, Room } from '@colyseus/core';
-import { cleanName, CODE_CHARS, CODE_LEN, type Command, type LobbyView, Match, needPlayers, newRoleBook, type PlayerInfo, RULES, SEATS, type SetupId, SETUPS } from '@pad/shared';
+import { botReactions, cleanName, cleanSocial, CODE_CHARS, CODE_LEN, type Command, type LobbyView, Match, needPlayers, newRoleBook, type PlayerInfo, Rng, RULES, SEATS, type SetupId, SETUPS, SocialGate } from '@pad/shared';
 
 const TICK = 1 / 40, SEND_EVERY = 2; // tính 40 lần mỗi giây, gửi 20 lần mỗi giây
 const HOLD_LOBBY = 45, HOLD_MATCH = 180; // giây giữ ghế khi mất mạng
 const inUse = new Set<string>();
 
-interface Member { name: string; seat: number; ready: boolean; online: boolean; order: number }
+interface Member { gate: SocialGate; name: string; seat: number; ready: boolean; online: boolean; order: number }
 
 /** Một phòng sống từ lúc tạo mã tới khi người cuối cùng rời đi, qua nhiều trận. Máy chủ quyết định mọi kết quả. */
 export class PartyRoom extends Room {
@@ -14,7 +14,7 @@ export class PartyRoom extends Room {
   private members = new Map<string, Member>();
   private match: Match | null = null;
   private book = newRoleBook();
-  private withBots = false; private setup: SetupId = 'full'; private acc = 0; private ticks = 0; private sentRev = -1; private n = 0; private matchNo = 0;
+  private withBots = false; private setup: SetupId = 'full'; private acc = 0; private ticks = 0; private sentRev = -1; private n = 0; private matchNo = 0; private step = -1; private rng = new Rng(Math.floor(Math.random() * 2 ** 31));
 
   onCreate() {
     let code: string;
@@ -33,6 +33,8 @@ export class PartyRoom extends Room {
     this.onMessage('setup', (c, v: unknown) => { if (this.host !== c.sessionId || this.playing || typeof v !== 'string' || !Object.hasOwn(SETUPS, v)) return; this.setup = v as SetupId; this.sendLobby(); });
     this.onMessage('start', (c) => { if (this.host === c.sessionId && !this.playing && [...this.members].every(([id, m]) => id === c.sessionId || !m.online || m.ready)) this.start(); });
     this.onMessage('cmd', (c, v: Command) => { this.match?.command(c.sessionId, v); });
+    // Nhảy, biểu cảm, chat: phát cho những người khác, người gửi tự thấy ngay trên máy mình
+    this.onMessage('social', (c, v: unknown) => { const m = this.members.get(c.sessionId), s = cleanSocial(v); if (m && s && m.gate.ok(s.k, Date.now())) this.broadcast('social', { id: c.sessionId, s }, { except: c }); });
     let last = performance.now();
     this.setTimestep(() => { const now = performance.now(); this.loop((now - last) / 1000); last = now; }, 1000 * TICK);
   }
@@ -42,7 +44,7 @@ export class PartyRoom extends Room {
 
   onJoin(c: Client, o?: { name?: unknown }) {
     const used = new Set([...this.members.values()].map((m) => m.seat));
-    this.members.set(c.sessionId, { name: cleanName(o?.name) || `Ma ${this.n + 1}`, seat: SEATS.findIndex((_, i) => !used.has(i)), ready: false, online: true, order: this.n++ });
+    this.members.set(c.sessionId, { gate: new SocialGate(), name: cleanName(o?.name) || `Ma ${this.n + 1}`, seat: SEATS.findIndex((_, i) => !used.has(i)), ready: false, online: true, order: this.n++ });
     this.sendAll(c);
   }
   onDrop(c: Client) {
@@ -73,6 +75,7 @@ export class PartyRoom extends Room {
       this.acc = Math.min(this.acc + dt, 0.25);
       while (this.acc >= TICK) { m.tick(TICK); this.acc -= TICK; this.ticks++; }
     }
+    if (m.step !== this.step) { this.step = m.step; if (m.phase === 'resolve' && m.script) for (const r of botReactions(m.script, m.players, this.rng)) this.clock.setTimeout(() => { if (this.match === m) this.broadcast('social', { id: r.id, s: r.s }); }, r.t * 1000); }
     if (m.rev !== this.sentRev) { this.sentRev = m.rev; for (const c of this.clients) c.send('view', m.view(c.sessionId)); }
     if ((m.phase === 'mg' || m.phase === 'count') && this.ticks >= SEND_EVERY) { this.ticks %= SEND_EVERY; const e = m.drainMgEvents(), t = Date.now(); for (const c of this.clients) c.send('mg', { t, v: m.mgView(c.sessionId), e }); }
   }

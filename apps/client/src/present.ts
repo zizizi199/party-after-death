@@ -4,10 +4,10 @@ import { ref } from './game/ref.ts';
 import { app } from './store.ts';
 
 /** Nhóm các giai đoạn dùng chung một cảnh; đổi nhóm thì kéo màn khói che lúc thay cảnh. */
-const scene = (v: MatchView | null) => (!v ? '' : v.phase === 'mgIntro' || v.phase === 'count' || v.phase === 'mg' ? `${v.match}/${v.round}/${v.duel}/${v.mg}` : v.phase === 'reward' || v.phase === 'end' ? `${v.match}/${v.round}/buc` : `${v.match}/${v.round}/ban`);
+const scene = (v: MatchView | null) => (!v ? '' : v.phase === 'mgIntro' || v.phase === 'count' || v.phase === 'mg' ? `${v.match}/${v.round}/${v.mg}` : v.phase === 'reward' || v.phase === 'end' ? `${v.match}/${v.round}/buc` : `${v.match}/${v.round}/ban`);
 const label = (v: MatchView): [string, string] => {
-  const r = v.rounds > 1 ? `Vòng ${v.round}/${v.rounds}` : '';
-  if (v.phase === 'reward') return ['Trao thưởng', r]; if (v.phase === 'end') return ['Công bố kết quả', '']; if (v.phase === 'mgIntro' || v.phase === 'count' || v.phase === 'mg') return [MG[v.mg!].name, v.duel ? 'Quyết đấu' : r]; return ['Bàn cờ Chợ Đêm', r];
+  const r = v.rounds > 1 ? `Vòng ${v.round}/${v.rounds}` : v.rounds ? '' : `Vòng ${v.round}`;
+  if (v.phase === 'reward') return ['Trao thưởng', r]; if (v.phase === 'end') return ['Công bố kết quả', '']; if (v.phase === 'mgIntro' || v.phase === 'count' || v.phase === 'mg') return [MG[v.mg!].name, r]; return ['Bàn cờ Chợ Đêm', r];
 };
 const IN = 330, OUT = 430;
 let next: { v: MatchView; at: number } | null = null, busy = false, n = 0, timer = 0;

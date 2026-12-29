@@ -1,13 +1,16 @@
 // npm run sim: cho bot tự chơi để đo cân bằng. Bot không phải người thật, chỉ dùng để so sánh tương đối.
-import { BOARD, Match, routes } from '../src/index.ts';
-let many = 0, all = 0; for (let c = 0; c < BOARD.length; c++) for (let d = 1; d <= 6; d++) { all++; if (routes(c, d).size > 1) many++; }
-console.log(`Lượt có từ 2 ô đích trở lên: ${((many / all) * 100).toFixed(0)}% tổ hợp ô × xúc xắc`);
-const G = 400; let t = 0, rides = 0, loops = 0, betray = 0, deaths = 0, pts = 0, items = 0, lead = 0, turns = 0, ch = 0;
+import { Match } from '../src/index.ts';
+const G = Number(process.argv[2] ?? 200), P = Number(process.argv[3] ?? 4), rounds: number[] = [], time: number[] = [], n: Record<string, number> = {}, cups = [0, 0, 0, 0], seatWin = [0, 0, 0, 0]; let turns = 0, coins = 0, lead = 0, boardT = 0;
+const add = (k: string, v = 1) => { n[k] = (n[k] ?? 0) + v; };
 for (let s = 0; s < G; s++) {
-  const m = new Match(['A', 'B', 'C', 'D'].map((id, seat) => ({ id, name: id, seat, bot: true })), { seed: s * 7919 + 1 }); let seen = 0;
-  while (!m.over) { m.tick(1 / 20); t += 1 / 20; if (m.phase === 'resolve' && seen !== m.round) { seen = m.round; for (const k of m.script!) { if (k.t === 'loop') loops++; if (k.t === 'item' && !k.fail) items++; if (k.t === 'land' && k.betray) betray++; if (k.t === 'death') deaths++; } turns += 4; for (const p of m.players) if (p.plan.move?.kind === 'ride') rides++; else if (routes(p.pos, p.dice).size > 1) ch++; } }
-  pts += m.final!.order[0]!.points; if (m.final!.order[0]!.mgWins === Math.max(...m.final!.order.map((o) => o.mgWins))) lead++;
+  const m = new Match(['A', 'B', 'C', 'D'].slice(0, P).map((id, seat) => ({ id, name: id, seat, bot: true })), { seed: s * 7919 + 1 }); let seen = 0, t = 0;
+  while (!m.over) {
+    m.tick(1 / 20); t += 1 / 20; if (m.phase !== 'mg' && m.phase !== 'count' && m.phase !== 'mgIntro' && m.phase !== 'reward') boardT += 1 / 20;
+    if (m.phase === 'resolve' && seen !== m.step) { seen = m.step; for (const k of m.script!) { add(k.t); if (k.t === 'item') add('do.' + k.item); if (k.t === 'dice') turns++; } }
+  }
+  rounds.push(m.round); time.push(t / 60); m.final!.order.forEach((o, i) => { cups[i]! += o.cups; coins += o.coins; }); seatWin[m.order.indexOf(m.final!.order[0]!.id)]!++;
+  if (m.final!.order[0]!.mgWins === Math.max(...m.final!.order.map((o) => o.mgWins))) lead++;
 }
-const f = (n: number) => (n / G).toFixed(2);
-console.log({ 'phút mỗi trận (bot khóa sớm)': f(t / 60), 'điểm người thắng': f(pts), 'tỉ lệ lượt đi ké': (rides / turns).toFixed(2), 'vòng lặp mỗi trận': f(loops), 'cú lừa mỗi trận': f(betray), 'lần gục mỗi trận': f(deaths), 'vật phẩm dùng mỗi trận': f(items), 'người thắng cũng dẫn minigame': f(lead) });
-void ch;
+const q = (l: number[], p: number) => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) * p)]!, f = (x: number) => (x / G).toFixed(2);
+console.log({ 'vòng (10%, giữa, 90%, dài nhất)': [0.1, 0.5, 0.9, 1].map((p) => q(rounds, p)).join(' / '), 'phút (bot sẵn sàng ngay)': [0.1, 0.5, 0.9, 1].map((p) => q(time, p).toFixed(0)).join(' / '), 'giây bàn cờ mỗi vòng': (boardT / rounds.reduce((a, b) => a + b, 0)).toFixed(0), 'cúp theo hạng': cups.map(f).join(' / '), 'xu còn lại mỗi người': f(coins / P), 'thắng theo thứ tự đi': seatWin.join(' / '), 'người thắng cũng dẫn minigame': f(lead) });
+console.log(Object.entries(n).sort().map(([k, v]) => `${k} ${f(v)}`).join(', '));

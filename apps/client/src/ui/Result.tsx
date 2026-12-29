@@ -6,7 +6,7 @@ import { color, face, Photos } from './BoardUi.tsx';
 import { Board, Button, Icon } from './kit.tsx';
 import { fmt } from './MgUi.tsx';
 
-const IC: Record<string, string> = { snake: 'ran', car: 'xe', dep: 'dep', skull: 'so', clown: 'he', ticket: 've' };
+const IC: Record<string, string> = { snake: 'ran', magnet: 'magnet', car: 'xe', dep: 'dep', skull: 'so', clown: 'he' };
 export function Result({ view }: { view: MatchView }) {
   const { lobby, session, photos } = useApp(), f = view.final!, me = lobby?.members.find((m) => m.id === session?.me), on = lobby?.members.filter((m) => m.online) ?? [], [open, setOpen] = useState(false), [book, setBook] = useState(false), full = view.mode === 'quick', one = !full && view.rounds === 1;
   useEffect(() => { const t = setTimeout(() => setOpen(true), 900); return () => clearTimeout(t); }, []);
@@ -17,7 +17,7 @@ export function Result({ view }: { view: MatchView }) {
       <h2 className="winner"><Icon n="crown" /><span>{tied.length > 1 ? `${names} đồng hạng nhất!` : full ? `${names} được sống lại!` : one && view.mg === 'chicken' ? `${names} ôm trọn con gà!` : `${names} thắng!`}</span></h2>
       {photos.length > 0 && one && <Photos list={photos} />}
       <div className="foot">
-        <ol className="scores">{f.order.map((o) => { const p = P(o.id), r = rank(o); return <li key={o.id} className={o.id === session?.me ? 'me' : ''} style={color(p.seat)}><i>{r}</i><Icon n={face(p.seat, r === 1 ? '-vui' : r >= f.order.length - 1 && r > 1 ? '-khoc' : '')} /><b>{p.name}</b><span>{one ? fmt(view.mg)(view.rank?.find((k) => k.id === o.id)?.score ?? 0) : `${o.points} điểm${full && o.bonus ? ` (dư +${o.bonus})` : ''}`}</span></li>; })}</ol>
+        <ol className="scores">{f.order.map((o) => { const p = P(o.id), r = rank(o); return <li key={o.id} className={o.id === session?.me ? 'me' : ''} style={color(p.seat)}><i>{r}</i><Icon n={face(p.seat, r === 1 ? '-vui' : r >= f.order.length - 1 && r > 1 ? '-khoc' : '')} /><b>{p.name}</b><span>{one ? fmt(view.mg)(view.rank?.find((k) => k.id === o.id)?.score ?? 0) : full ? <><Icon n="cup" />{o.cups} <Icon n="xu" />{o.coins}</> : `${o.points} điểm`}</span></li>; })}</ol>
         <div className="row"><Button tone="plum" ic="back" onClick={quit}>{lobby ? 'Rời phòng' : 'Trang đầu'}</Button>{full && <Button ic="luat" onClick={() => setBook(true)}>Sổ nợ đời</Button>}<Button big tone={me?.ready ? 'mint' : 'red'} ic={me?.ready ? 'check' : 'again'} disabled={me?.ready} onClick={again}>{me?.ready ? `Đợi cả hội ${on.filter((m) => m.ready).length}/${on.length}` : 'Chơi lại'}</Button></div>
       </div>
       {book && <div className="veil rules" onClick={(e) => { if (e.target === e.currentTarget) setBook(false); }}><Board title="Sổ nợ đời">

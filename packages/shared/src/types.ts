@@ -1,72 +1,56 @@
 export type Pid = string;
 export type Mode = 'quick' | 'minigame';
 
-export type CellType = 'start' | 'soul' | 'burn' | 'toll' | 'item' | 'shop' | 'bank' | 'event' | 'trap';
-export type ItemId = 'dep' | 'phao' | 'magnet' | 'banana' | 'shield' | 'ext';
-export type EventId = 'noride' | 'taxi' | 'rain';
-export type ClaimId = 'bank' | 'item' | 'trust' | 'solo';
+export type CellType = 'start' | 'coin' | 'toll' | 'burn' | 'item' | 'shop' | 'bank' | 'event' | 'turn' | 'warp';
+export type ItemId = 'plus' | 'minus' | 'cheat' | 'swap' | 'magnet' | 'pick' | 'dep' | 'reverse' | 'banana' | 'tow' | 'mix' | 'movecup' | 'shield';
 /** Mã theo bộ 10 minigame: `coffin` là Mưa Quan Tài. */
 export type MgKind = 'ferry' | 'brake' | 'feast' | 'coffin' | 'chicken' | 'photo' | 'odd' | 'noodles' | 'hide' | 'taxi' | 'pearl' | 'hotpot' | 'grandpa' | 'fan' | 'auction' | 'palanquin' | 'portrait' | 'kitchen' | 'shuttle' | 'seal';
-export type Phase = 'mgIntro' | 'count' | 'mg' | 'reward' | 'plan' | 'resolve' | 'choice' | 'end';
+/** Bàn cờ: `tour` lia bản đồ, `order` đổ xúc xắc giành lượt, `turn` lượt của một người, `resolve` diễn lại, `fork` chọn đường, `choice` mua đồ hoặc đổi đồ. */
+export type Phase = 'tour' | 'order' | 'turn' | 'resolve' | 'fork' | 'choice' | 'mgIntro' | 'count' | 'mg' | 'reward' | 'end';
 export type Mood = 'calm' | 'laugh' | 'angry' | 'sly';
-
-export type Move = { kind: 'drive'; to: number } | { kind: 'ride'; on: Pid };
-export interface Plan {
-  move: Move | null;
-  item: ItemId | null;
-  /** Người bị nhắm (dép, nam châm, vỏ chuối). */
-  target: Pid | null;
-  /** Ô nổ (pháo). */
-  cell: number | null;
-  locked: boolean;
-}
 
 export interface PlayerInfo { id: Pid; name: string; seat: number; bot?: boolean }
 
-export interface Stats {
-  hits: number; carried: number; betrayals: number; deaths: number; depHits: number;
-  selfTrap: number; suffered: number; stolen: number; rides: number;
-}
+export interface Stats { hits: number; suffered: number; stolen: number; depHits: number; lost: number; steps: number }
 
-/** Phần ai cũng được thấy. Kế hoạch bí mật không bao giờ nằm ở đây. */
+/** Phần ai cũng được thấy. Túi đồ của người khác chỉ thấy số món. */
 export interface PublicPlayer {
   id: Pid; name: string; seat: number; bot: boolean; online: boolean;
-  pos: number; souls: number; points: number; hp: number; tickets: number;
-  itemCount: number; dice: number; immune: boolean; claim: ClaimId | null;
-  ready: boolean; mgWins: number;
+  /** dir: 1 đi xuôi, -1 đi ngược. slow: số bước bị trừ ở lượt tới */
+  pos: number; dir: 1 | -1; coins: number; cups: number; slow: number;
+  /** Điểm của chế độ Chỉ minigame */
+  points: number; itemCount: number; ready: boolean; mgWins: number;
 }
 
-/** [ô, máu, linh hồn, điểm, vé] sau mỗi bước, để số trên màn hình đổi đúng lúc. */
+/** [ô, xu, cúp, số món, chiều] sau mỗi bước, để số trên màn hình đổi đúng lúc. */
 export type StatTuple = [number, number, number, number, number];
 export type StatMap = Record<Pid, StatTuple>;
 
-export interface Effect {
-  id: Pid; souls?: number; hp?: number; points?: number; tickets?: number;
-  got?: boolean; blocked?: boolean; note?: string;
-}
-export interface Ride { driver: Pid; riders: Pid[]; path: number[]; slip: number }
-
+export interface Effect { id: Pid; coins?: number; got?: ItemId; lost?: ItemId; blocked?: boolean; note?: string }
 export type StepBody =
-  | { t: 'item'; by: Pid; item: ItemId; target: Pid | null; cell: number | null; fail: boolean; fx: Effect[] }
-  | { t: 'loop'; who: Pid[] }
-  | { t: 'broken'; who: Pid[]; driver: Pid }
-  | { t: 'move'; rides: Ride[] }
-  | { t: 'land'; cell: number; type: CellType; driver: Pid; who: Pid[]; fx: Effect[]; fare: number; betray: boolean; trap?: 'set' | 'hit'; owner?: Pid | null }
-  | { t: 'death'; id: Pid; lost: number }
-  | { t: 'event'; event: EventId; cells: number[] }
+  | { t: 'item'; by: Pid; item: ItemId; target: Pid | null; cell: number | null; fx: Effect[] }
+  /** plus / minus: bước cộng, trừ thêm; gian: số tự chọn */
+  | { t: 'dice'; by: Pid; dice: [number, number]; plus: number; minus: number; total: number; gian: boolean }
+  /** who: người đi rồi tới người bị kéo theo. pops: xu cộng trừ khi đi ngang ô thứ i của đường. left: số bước còn lại khi tới cuối đoạn */
+  | { t: 'move'; who: Pid[]; path: number[]; pops: { i: number; coins: number }[]; left: number; back?: boolean }
+  | { t: 'jump'; to: Record<Pid, number>; why: 'swap' | 'mix' | 'warp' }
+  | { t: 'trip'; id: Pid; cell: number; owner: Pid; coins: number }
+  | { t: 'cup'; id: Pid; cell: number; n: number }
+  | { t: 'cupno'; id: Pid; cell: number; need: number }
+  | { t: 'cupnew'; cell: number; from: number }
+  | { t: 'land'; id: Pid; cell: number; type: CellType; fx: Effect[]; text?: string; turned?: Pid[] }
   | { t: 'say'; text: string; mood: Mood };
 export type Step = StepBody & { dur: number; s: StatMap };
 
-export interface RankRow { id: Pid; rank: number; tied: boolean; score: number; souls: number; ticket: boolean; pick: ItemId[] | null }
+export interface RankRow { id: Pid; rank: number; tied: boolean; score: number; coins: number; pick: ItemId[] | null }
 export interface Title { icon: string; name: string; id: Pid; detail: string }
 export interface FinalView {
-  order: { id: Pid; points: number; banked: number; bonus: number; souls: number; mgWins: number }[];
+  order: { id: Pid; points: number; cups: number; coins: number; mgWins: number }[];
   titles: Title[];
   /** harm[a][b] = số lần a chơi xấu b */
   harm: Record<Pid, Record<Pid, number>>;
   nemesis: { a: Pid; b: Pid; n: number } | null;
   highlights: { round: number; text: string }[];
-  by: 'points' | 'mgWins' | 'souls' | 'duel';
 }
 
 export type Pending =
@@ -75,12 +59,19 @@ export type Pending =
 
 export interface MatchView {
   match: string; mode: Mode; rev: number;
+  /** Tăng mỗi lần đổi giai đoạn, để phân biệt hai lượt liền nhau */
+  step: number;
   phase: Phase; endsIn: number; phaseDur: number;
-  round: number; rounds: number; duel: boolean;
-  event: EventId | null; rain: number[];
-  traps: { cell: number; owner: Pid | null; on: boolean }[];
+  /** rounds = 0: không giới hạn, chơi tới khi có người đủ cúp */
+  round: number; rounds: number;
   players: PublicPlayer[];
-  you: { id: Pid; items: ItemId[]; plan: Plan; pick: ItemId[] | null; pending: Pending | null } | null;
+  /** Người đang tới lượt và thứ tự đi của cả trận (rỗng khi chưa đổ xong) */
+  turn: Pid | null; order: Pid[]; used: ItemId | null;
+  /** Xúc xắc giành lượt đầu trận; hòa thì đổ thêm */
+  rolls: Record<Pid, number[]>;
+  cup: number; pot: number; bananas: { cell: number; owner: Pid }[];
+  fork: { cells: number[]; left: number } | null;
+  you: { id: Pid; items: ItemId[]; pick: ItemId[] | null; pending: Pending | null } | null;
   mg: MgKind | null; mgPlayers: Pid[];
   /** Vai đơn và hai đội của trò đang chơi, nếu là trò chia phe */
   solo: Pid | null; teams: Pid[][] | null;
@@ -96,8 +87,12 @@ export interface MatchView {
 export type Input =
   | { t: 'ready' }
   | { t: 'pick'; item: ItemId; drop?: number }
-  | { t: 'plan'; move?: Move | null; item?: ItemId | null; target?: Pid | null; cell?: number | null; locked?: boolean }
-  | { t: 'claim'; claim: ClaimId | null }
+  /** Đổ xúc xắc: giành lượt đầu trận, hoặc để đi trong lượt mình */
+  | { t: 'roll' }
+  /** Dùng một món trước khi đổ. n: số bước tự chọn của Xúc Xắc Gian */
+  | { t: 'use'; item: ItemId; target?: Pid; cell?: number; n?: number }
+  /** Chọn đường ở ngã rẽ */
+  | { t: 'way'; cell: number }
   | { t: 'buy'; item: ItemId | null; drop?: number }
   | { t: 'swap'; drop: number | null }
   | { t: 'mv'; x: number; y: number }

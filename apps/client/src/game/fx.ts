@@ -10,7 +10,7 @@ export class Fx {
   feathers(x: number, y: number, n: number) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1.5 + Math.random() * 2.5; this.add(`fx.feather`, 1, x, y, { f: `fx.feather`, h: 1.2, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5, vh: 2 + Math.random() * 3, g: 5, life: 0.9 + Math.random() * 0.5, rot: a, vr: (Math.random() - 0.5) * 9, s: 0.75 + Math.random() * 0.4, fade: true }); } }
   coins(x: number, y: number, n: number) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 2.4; this.add('fx.coin', 4, x, y, { h: 0.6, z: 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.4, vh: 5 + Math.random() * 3, g: 13, life: 1.1, loop: true, fps: 12, s: 0.6, fade: true }); } }
   step(dt: number) { for (const p of this.ps) { p.t += dt; p.vh -= p.g * dt; p.h = Math.max(0, p.h + p.vh * dt); p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; } this.ps = this.ps.filter((p) => p.t < p.life); }
-  draw(b: Batch, U: number, toY: (y: number) => number) {
-    for (const p of this.ps) { if (p.t < 0) continue; const k = Math.floor(p.t * p.fps), i = p.loop ? k % p.n : Math.min(p.n - 1, k); b.push({ z: p.y + p.z, f: `${p.f}.${i}`, x: p.x, y: toY(p.y) - p.h, s: U * p.s, sx: p.sx, rot: p.rot, a: p.fade ? Math.min(1, (p.life - p.t) * 5) : 1 }); }
+  draw(b: Batch, U: number, P: (x: number, y: number) => readonly [number, number, number, number]) {
+    for (const p of this.ps) { if (p.t < 0) continue; const k = Math.floor(p.t * p.fps), i = p.loop ? k % p.n : Math.min(p.n - 1, k); const [X, Y, q, z] = P(p.x, p.y); b.push({ z: z + p.z, f: `${p.f}.${i}`, x: X, y: Y - p.h * q, s: U * p.s * q, sx: p.sx, rot: p.rot, a: p.fade ? Math.min(1, (p.life - p.t) * 5) : 1 }); }
   }
 }

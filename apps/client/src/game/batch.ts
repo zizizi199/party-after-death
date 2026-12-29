@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 type FrameRow = [number, number, number, number, number, number, number, number?]; // x, y, w, h, gốc x, gốc y, tỉ lệ
-export interface Atlas { w: number; h: number; arena: { w: number; h: number; cy: number; k: number }; ban: { w: number; h: number; cy: number; k: number }; frames: Record<string, FrameRow> }
+export interface Atlas { w: number; h: number; arena: { w: number; h: number; cy: number; k: number }; ban: { w: number; h: number; tile: number }; frames: Record<string, FrameRow> }
 export interface Draw { z: number; f: string; x: number; y: number; s: number; sx?: number; sy?: number; rot?: number; a?: number; flash?: number; tint?: [number, number, number]; piv?: number }
 
 const MAX = 900;

@@ -1,4 +1,5 @@
-import type { BrakeView, TaxiView } from '@pad/shared';
+import { type BrakeView, isBoard, type TaxiView } from '@pad/shared';
+import { canPlay, hop } from '../social.ts';
 import { app } from '../store.ts';
 import { sfx } from '../audio.ts';
 import { ref } from './ref.ts';
@@ -70,9 +71,13 @@ export function bindKeys() {
   const typing = (e: Event) => (e.target as HTMLElement)?.tagName === 'INPUT';
   const down = (e: KeyboardEvent) => {
     if (typing(e)) return;
+    if (canPlay() && !e.repeat && !e.ctrlKey && !e.metaKey) {
+      const v = app.get().view, ss = app.get().session; if (e.code === 'Space') { e.preventDefault(); hop(); return; } if (e.code === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON') { e.preventDefault(); app.set({ chatOpen: true }); return; }
+      if (v && ss && isBoard(v.phase)) { if (e.code === 'KeyM') { app.set({ map: !app.get().map }); return; } if (e.code === 'Escape') app.set({ map: false, aim: null }); if (e.code === 'KeyJ' && (v.phase === 'order' || (v.phase === 'turn' && v.turn === ss.me))) { sfx.click(); ss.send({ t: 'roll' }); return; } }
+    }
     if (e.code in DIR && playing() && app.get().view?.mg === 'auction') { const d = DIR[e.code]!; bid((v) => v + (d[0] || -d[1])); e.preventDefault(); return; }
     if (playing() && app.get().view?.mg === 'seal' && e.code in DIR) { const d = DIR[e.code]!; (ref.stage?.mg.seal as SealScene | undefined)?.nudge(d[0], d[1]); e.preventDefault(); return; }
-    if (playing() && app.get().view?.mg === 'kitchen') { const t = ({ KeyA: 'act', KeyJ: 'act', ArrowLeft: 'act', KeyD: 'brake', ArrowRight: 'brake', Space: 'dash' } as const)[e.code as 'KeyA']; if (t) { e.preventDefault(); if (!e.repeat) cook(t); return; } }
+    if (playing() && app.get().view?.mg === 'kitchen') { const t = ({ KeyA: 'act', KeyJ: 'dash', ArrowLeft: 'act', KeyD: 'brake', ArrowRight: 'brake', Space: 'dash' } as const)[e.code as 'KeyA']; if (t) { e.preventDefault(); if (!e.repeat) cook(t); return; } }
     if (playing() && app.get().view?.mg === 'shuttle' && (e.code === 'Space' || e.code === 'KeyJ')) { e.preventDefault(); if (!e.repeat) (ref.stage?.mg.shuttle as ShuttleScene | undefined)?.toggle(); return; }
     if (e.code in DIR) { keys.add(e.code); pushMove(); e.preventDefault(); }
     if (playing() && (e.code === 'Space' || e.code === 'KeyJ')) { e.preventDefault(); if (!e.repeat) { if (app.get().view?.mg === 'brake') brakeNow(); else if (ONE(app.get().view?.mg)) roleAct(true); else act(e.code === 'Space' ? 'dash' : 'act'); } }

@@ -8,6 +8,7 @@ import { caHoi, hom, mayAnh, MON, O_CB, thuyenSau, thuyenTruoc, TRO_ICONS, VUNG 
 import { banPho, batThem, bien, chaiOt, coc, cotDen, cuaSau, cuaTruoc, dau, khach, kinh, maGia, muVua, rau, tram, TRON, vach } from './doi1.js';
 import { banBoi, bangGia, banh, bong, buc, cau, co, day, dua, gheCu, gio, hang, khan, khien, lot, mam, muCao, mui, muNgu, ngay, ngoc, nuoc, quatLa, quay, rauBac, tay, thanh, toBat } from './doi2.js';
 import { bang, cauGa, cauLong, coDau, conDau, cum, dacDiem, dauChan, don, ghim, khe, khoi, khungAnh, kieu, mo, mon4, muBep, nghiPham, noiPho, oCho, oDau, oDuKien, oHong, rao, thungRac, van } from './doi3.js';
+import { cayMa, cocCau, cuaAm, cup, denDung, loThieu, nganHang, RAW4, tramThu } from './doi4.js';
 import { chicken, FX, ICONS, lantern, npc } from './props.js';
 
 const TAU = Math.PI * 2, sin = Math.sin, cos = Math.cos;
@@ -54,7 +55,9 @@ for (const m of ['calm', 'laugh', 'angry', 'sly']) for (let i = 0; i < 4; i++) a
 for (const [id, c] of [['boo', 'yellow'], ['mochi', 'purple'], ['bones', 'cream'], ['devil', 'red']]) { add(`xe.${id}sau.0`, () => xeSau(c), 0.7); for (let i = 0; i < 3; i++) add(`xe.${id}.${i}`, () => xeTruoc(c, i), 0.7); }
 for (const t of CELL_TYPES) add(`o.${t}.0`, () => cell(t), 0.78, 9);
 for (const [k, fn] of Object.entries(ITEM_ART)) add(`do.${k}.0`, fn, 0.9, 9);
-for (const k of ['xu', 'diem', 've', 'hon', 'tim']) add(`do.${k}.0`, GAME_ICONS[k], 0.8, 9);
+for (const k of ['xu', 'cup']) add(`do.${k}.0`, GAME_ICONS[k], 0.8, 9); for (let n = 1; n <= 6; n++) add(`do.xx${n}.0`, GAME_ICONS['xx' + n], 1.5, 8);
+add('cup.0.0', cup, 0.95, 13);
+for (const [k, fn] of Object.entries({ bank: nganHang, burn: loThieu, toll: tramThu, warp: cuaAm, den: denDung, coc: cocCau, cay: cayMa })) add(`nha.${k}.0`, fn, 0.95, 9);
 for (let i = 0; i < 3; i++) { add(`thuyen.${i}sau.0`, () => thuyenSau(i), 0.72, 11); add(`thuyen.${i}.0`, () => thuyenTruoc(i), 0.72, 11); for (let o = 0; o < 2; o++) add(`hom.${i}.${o}`, () => hom(i, o), 0.72, 11); }
 MON.forEach((fn, i) => add(`mon.${i}.0`, fn, 0.8, 10));
 add('mayanh.0.0', mayAnh, 0.74, 11);
@@ -79,6 +82,7 @@ for (let k = 0; k < 4; k++) add2(`tp.${k}.0`, mon4(k), 0.95, 11); add2('bang.0.0
 add2('caulong.0.0', cauLong, 0.85, 10); add2('cauga.0.0', cauGa, 0.85, 10); for (const k of [0, 1, 2]) add2(`mo.${k}.0`, mo(k), 0.85, 11); add2('ghim.0.0', ghim, 0.8, 9); for (const k of [0, 1]) add2(`condau.${k}.0`, conDau(k), 0.9, 12);
 export const RAW2 = { 'tram0': tram(0), 'tram1': tram(1), vach, thanh, day, khe, van, 'ocho': oCho, 'dauchan': dauChan, 'dauA': oDau(0), 'dauB': oDau(1), 'dukien': oDuKien, 'ohong': oHong };
 export const RAW = {
+  ...Object.fromEntries(Object.entries(RAW4).map(([k, f]) => ['nha-' + k, f])),
   'cb-vien': O_CB.vien, 'cb-bong': O_CB.bong,
   // hình phẳng không viền
   shadow: (g) => { g.fillStyle = 'rgba(28,17,36,.42)'; g.beginPath(); g.ellipse(0, 0, 62, 24, 0, 0, 7); g.fill(); },

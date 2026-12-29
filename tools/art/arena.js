@@ -9,8 +9,11 @@ const INK2 = '#2A1539';
 export function kit(cv, A, seed = 21) {
   const { w, h, ppu: P } = A;
   cv.width = Math.round(w * P); cv.height = Math.round(h * P);
-  const g = cv.getContext('2d'), rnd = seeded(seed), rr = (a, b) => a + rnd() * (b - a);
-  g.setTransform(P, 0, 0, P, (w / 2) * P, (h / 2) * P);
+  const g = cv.getContext('2d'); g.setTransform(P, 0, 0, P, (w / 2) * P, (h / 2) * P);
+  return { ...tools(g, seed), P };
+}
+export function tools(g, seed = 21) {
+  const rnd = seeded(seed), rr = (a, b) => a + rnd() * (b - a);
   const fill = (pts, c, t) => { g.fillStyle = c; g.fill(curve(pts, true, t)); };
   const line = (pts, wd, c, a = 0.2, b = 0.15) => { g.fillStyle = c; g.fill(stroke(pts, wd, a, b)); };
   const poly = (pts, c, lw = 0, lc = INK2) => { const p = new Path2D(); pts.forEach((q, i) => (i ? p.lineTo(...q) : p.moveTo(...q))); p.closePath(); g.lineJoin = 'round'; if (lw) { g.strokeStyle = lc; g.lineWidth = lw * 2; g.stroke(p); } g.fillStyle = c; g.fill(p); return p; };
@@ -42,7 +45,7 @@ export function kit(cv, A, seed = 21) {
     roof(y - 1.95 * s, s); roof(y - 2.45 * s, s * 0.6);
     poly([[x - 0.42 * s, y - 1.86 * s], [x + 0.42 * s, y - 1.86 * s], [x + 0.42 * s, y - 1.38 * s], [x - 0.42 * s, y - 1.38 * s]], '#FFC537', 0.045); fill(ell(x, y - 1.62 * s, 0.15 * s), '#C97A12'); poly([[x - 0.055 * s, y - 1.675 * s], [x + 0.055 * s, y - 1.675 * s], [x + 0.055 * s, y - 1.565 * s], [x - 0.055 * s, y - 1.565 * s]], '#FFC537');
   };
-  return { g, rnd, rr, fill, line, poly, fig, cloud, farRoof, stall, gate, P };
+  return { g, rnd, rr, fill, line, poly, fig, cloud, farRoof, stall, gate };
 }
 
 /** kind: 'ga' Cướp Gà | 'mua' Mưa Quan Tài | 'anh' Ảnh Thờ | 'mam' Mâm Cỗ | 'do' Tranh Đò | 'cau' Phanh Gấp */

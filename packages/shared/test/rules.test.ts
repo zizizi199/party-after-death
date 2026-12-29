@@ -1,78 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { assignRoles, durationMs, PLAYERS, HideGame, hideEscapes, newRoleBook, NoodlesGame, OddGame, pickScore, SIDES, TaxiGame, BOARD, brakeScore, BrakeGame, cellOf, cellPos, ChickenGame, chickenScore, coffinScore, FeastGame, feastScore, FerryGame, ferryScore, GROUP, KINDS, MG, Old, PhotoGame, photoScore, RainGame, schedule, defaultRoute, deathLoss, Match, type Plan, type PlayerState, rankRewards, resolveRound, Rng, routes, stopAt, type BoardState, type ItemId, type Move } from '../src/index.ts';
+import { assignRoles, durationMs, PLAYERS, HideGame, hideEscapes, newRoleBook, NoodlesGame, OddGame, pickScore, SIDES, TaxiGame, BOARD, brakeScore, BrakeGame, cellOf, cellPos, ChickenGame, chickenScore, coffinScore, FeastGame, feastScore, FerryGame, ferryScore, GROUP, KINDS, MG, Old, PhotoGame, photoScore, RainGame, schedule, Match, rankRewards, matchRounds, Rng } from '../src/index.ts';
 
 const N = ['An', 'Bình', 'Chi', 'Dũng'];
-type P = { move?: Move; item?: ItemId; target?: string; cell?: number; pos?: number; dice?: number; souls?: number; hp?: number; tickets?: number };
-function setup(ps: P[], o: Partial<BoardState> = {}): BoardState {
-  const players: PlayerState[] = ps.map((p, i) => {
-    const plan: Plan = { move: p.move ?? null, item: p.item ?? null, target: p.target ?? null, cell: p.cell ?? null, locked: true };
-    return { id: N[i]!, name: N[i]!, seat: i, bot: false, online: true, pos: p.pos ?? 0, souls: p.souls ?? 0, points: 0, hp: p.hp ?? 10, tickets: p.tickets ?? 2, items: p.item ? [p.item] : [], dice: p.dice ?? 1, plan, mgWins: 0, immuneUntil: 0, stats: { hits: 0, carried: 0, betrayals: 0, deaths: 0, depHits: 0, selfTrap: 0, suffered: 0, stolen: 0, rides: 0 } };
-  });
-  return { round: 1, event: null, rain: [], players, highlights: [], traps: [{ cell: 7, on: true, owner: null }, { cell: 13, on: true, owner: null }], harm: Object.fromEntries(players.map((a) => [a.id, Object.fromEntries(players.map((b) => [b.id, 0]))])), ...o };
-}
-const drive = (to: number): Move => ({ kind: 'drive', to }), ride = (on: string): Move => ({ kind: 'ride', on });
-const go = (s: BoardState) => resolveRound(s, new Rng(5));
-const get = (s: BoardState, i: number) => s.players[i]!;
-
-describe('bàn cờ', () => {
-  it('đúng 32 ô, giữ tỉ lệ các loại ô của tài liệu', () => {
-    const n: Record<string, number> = {}; for (const c of BOARD) n[c.type] = (n[c.type] ?? 0) + 1;
-    expect(BOARD.length).toBe(32);
-    expect(n).toEqual({ start: 1, soul: 8, item: 5, bank: 5, burn: 3, toll: 2, shop: 2, trap: 3, event: 3 });
-  });
-  it('ví dụ mục 05: từ ô 03 đi 4 bước tới 07 hoặc 11 (thêm 15 nếu đi hai lối tắt liền)', () => { expect([...routes(2, 4).keys()].map((c) => c + 1).sort((a, b) => a - b)).toEqual([7, 11, 15]); expect(routes(2, 4).get(10)!.map((c) => c + 1)).toEqual([3, 8, 9, 10, 11]); });
-  it('tuyến mặc định theo đường chính, từ 32 về 01', () => { expect(defaultRoute(30, 3).map((c) => c + 1)).toEqual([31, 32, 1, 2]); });
-});
-
-describe('đi ké (mục 03)', () => {
-  it('chuỗi 4 người cùng tới ngân hàng, tài xế nhận 3 hồn và cộng trước khi quy đổi', () => {
-    const s = setup([{ pos: 2, dice: 1, move: drive(3), souls: 2 }, { move: ride('An') }, { move: ride('Bình') }, { move: ride('Chi') }]); go(s);
-    expect(s.players.map((p) => p.pos)).toEqual([3, 3, 3, 3]);
-    expect(get(s, 0).points).toBe(1); expect(get(s, 0).souls).toBe(0);
-    expect(s.players.map((p) => p.tickets)).toEqual([2, 1, 1, 1]);
-  });
-  it('vòng lặp và người dẫn vào vòng lặp: đứng im, mất vé, không kích hoạt lại ô', () => {
-    const s = setup([{ pos: 1, move: ride('Bình') }, { pos: 1, move: ride('Chi') }, { pos: 1, move: ride('An') }, { pos: 1, move: ride('Bình') }]), r = go(s);
-    expect(s.players.map((p) => p.pos)).toEqual([1, 1, 1, 1]); expect(s.players.map((p) => p.tickets)).toEqual([1, 1, 1, 1]); expect(s.players.map((p) => p.souls)).toEqual([0, 0, 0, 0]);
-    expect(r.steps.some((k) => k.t === 'land')).toBe(false);
-  });
-  it('tài xế có bình cứu hỏa lái vào bẫy: khách dính, tài xế vẫn nhận 2 hồn', () => {
-    const s = setup([{ pos: 6, dice: 1, move: drive(7), item: 'ext' }, { move: ride('An'), souls: 5 }, { move: ride('An'), souls: 5 }]), r = go(s);
-    expect(get(s, 0)).toMatchObject({ hp: 10, souls: 2 }); expect(get(s, 1).hp).toBe(7); expect(get(s, 2).souls).toBe(3);
-    expect(r.steps.find((k) => k.t === 'land')).toMatchObject({ betray: true }); expect(get(s, 0).stats.betrayals).toBe(1);
-  });
-  it('tài xế bị hạ trước khi chạy: khách đứng lại, hoàn vé', () => {
-    const s = setup([{ pos: 4, dice: 1, move: drive(5), hp: 2, souls: 13 }, { pos: 1, move: ride('An') }, { pos: 3, move: drive(4), item: 'dep', target: 'An' }]); go(s);
-    expect(get(s, 0)).toMatchObject({ pos: 0, hp: 10, souls: 8 }); expect(get(s, 1)).toMatchObject({ pos: 1, tickets: 2 });
-  });
-  it('Taxi Miễn Phí không trừ vé; Cấm Đi Ké buộc tự lái', () => {
-    const a = setup([{ pos: 0, move: drive(1) }, { move: ride('An') }], { event: 'taxi' }); go(a); expect(get(a, 1).tickets).toBe(2); expect(get(a, 1).pos).toBe(1);
-    const b = setup([{ pos: 0, dice: 1, move: drive(1) }, { pos: 0, dice: 2, move: ride('An') }], { event: 'noride' }); go(b); expect(get(b, 1).pos).toBe(2);
-  });
-});
-
-describe('vật phẩm và máu', () => {
-  it('mang 13 hồn bị hạ thì mất 5', () => expect(deathLoss(13)).toBe(5));
-  it('khiên chỉ chặn đòn đầu tiên', () => { const s = setup([{ item: 'shield', move: drive(1) }, { item: 'dep', target: 'An', move: drive(1) }, { item: 'dep', target: 'An', move: drive(1) }]); go(s); expect(get(s, 0).hp).toBe(8); });
-  it('vỏ chuối: tài xế đi thêm 2 ô, hai vỏ chỉ tính một lần', () => { const s = setup([{ pos: 0, dice: 1, move: drive(1) }, { item: 'banana', target: 'An', move: drive(1) }, { item: 'banana', target: 'An', move: drive(1) }]); go(s); expect(get(s, 0).pos).toBe(3); });
-  it('vỏ chuối ném người đi ké được trả lại', () => { const s = setup([{ move: ride('Bình') }, { move: drive(1) }, { item: 'banana', target: 'An', move: drive(1) }]); go(s); expect(get(s, 2).items).toEqual(['banana']); });
-  it('nam châm hút tối đa 4', () => { const s = setup([{ pos: 0, souls: 9, move: drive(1) }, { pos: 5, dice: 2, item: 'magnet', target: 'An', move: drive(7) }]); s.traps[0]!.on = false; go(s); expect(get(s, 1).souls).toBe(4); });
-  it('pháo nổ trong 2 cạnh, không trúng người ném', () => { const s = setup([{ pos: 3, dice: 3 }, { pos: 9, dice: 3 }, { pos: 4, dice: 3, item: 'phao', cell: 4 }]); const r = go(s); const f = r.steps.find((k) => k.t === 'item')!; expect(f.t === 'item' && f.fx.map((x) => x.id)).toEqual(['An']); });
-  it('hồi sinh xong miễn sát thương tới hết vòng sau', () => { const s = setup([{ hp: 2, move: drive(1) }, { item: 'dep', target: 'An', move: drive(1) }]); go(s); expect(get(s, 0).immuneUntil).toBe(2); });
-});
 
 describe('thưởng', () => {
   const r = (s: number[]) => rankRewards(Object.fromEntries(s.map((v, i) => [N[i]!, v])), N.slice(0, s.length), new Rng(1));
-  it('4 người 8/6/4/2, nhất chọn món, chót được vé', () => { const k = r([9, 7, 5, 1]); expect(k.map((x) => x.souls)).toEqual([8, 6, 4, 2]); expect(k[0]!.pick).toHaveLength(2); expect(k[3]!.ticket).toBe(true); });
-  it('đồng hạng chia đều, làm tròn xuống, bỏ thưởng phụ', () => { const k = r([5, 5, 5, 1]); expect(k.map((x) => x.souls)).toEqual([6, 6, 6, 2]); expect(k[0]!.pick).toBeNull(); expect(r([3, 1, 1]).map((x) => x.souls)).toEqual([7, 4, 4]); });
+  it('4 người 8/6/4/2, nhất chọn món', () => { const k = r([9, 7, 5, 1]); expect(k.map((x) => x.coins)).toEqual([8, 6, 4, 2]); expect(k[0]!.pick).toHaveLength(2); });
+  it('đồng hạng chia đều, làm tròn xuống, bỏ thưởng phụ', () => { const k = r([5, 5, 5, 1]); expect(k.map((x) => x.coins)).toEqual([6, 6, 6, 2]); expect(k[0]!.pick).toBeNull(); expect(r([3, 1, 1]).map((x) => x.coins)).toEqual([7, 4, 4]); });
 });
 
 describe('chấm điểm khớp cases.json của gói thiết kế', () => {
   const cases = JSON.parse(readFileSync(new URL('./cases.json', import.meta.url), 'utf8')) as [string, never[], unknown][];
   const fn: Record<string, (...a: never[]) => unknown> = { ferry: ferryScore, brake: brakeScore, feast: feastScore, coffin: coffinScore, chicken: chickenScore, photo: photoScore, odd: pickScore as never, noodles: pickScore as never, hide: hideEscapes as never,
     taxi: ((a: (number | null)[], b: (number | null)[]) => { const g = new TaxiGame(['a', 'b', 'c', 'd'], new Rng(1)); [a, b].forEach((q, i) => Object.assign(g.cars[i]!, { stop: q[0], done: q[1], x: q[2], s: q[3] })); const k = g.rankKeys(); return Math.sign(k.a! - k.c!); }) as never,
-    rewards: ((g: number[][]) => { const s: Record<string, number> = {}; g.forEach((k, i) => k.forEach((p) => { s[p] = -i; })); const ids = g.flat().sort().map(String), r = rankRewards(s, ids, new Rng(1)); return ids.map((i) => r.find((k) => k.id === i)!.souls); }) as never };
+    rewards: ((g: number[][]) => { const s: Record<string, number> = {}; g.forEach((k, i) => k.forEach((p) => { s[p] = -i; })); const ids = g.flat().sort().map(String), r = rankRewards(s, ids, new Rng(1)); return ids.map((i) => r.find((k) => k.id === i)!.coins); }) as never };
   const used = cases.filter(([n]) => n in fn);
   it.each(used)('%s %j', (n, args, want) => { expect(fn[n]!(...args)).toEqual(want); });
   it('đủ ví dụ của 10 trò và bảng thưởng', () => expect(used.length).toBe(34));
@@ -128,7 +70,7 @@ describe('minigame', () => {
     const g = new HideGame(ids, new Rng(2), { solo: 'a' }).start() as HideGame; g.input('b', { t: 'choose', v: 5 }); g.input('c', { t: 'choose', v: 5 }); g.input('d', { t: 'choose', v: 2 }); g.input('a', { t: 'choose', v: 1 }); expect(g.view('b')).toMatchObject({ mine: 5, reveal: null }); expect(g.view('a')).toMatchObject({ mine: -1, noisy: [], reveal: null, set: ['b', 'c', 'd'] });
     run(g, 4); expect(g.view('a')).toMatchObject({ noisy: [5] }); g.input('b', { t: 'choose', v: 0 }); g.input('a', { t: 'set', l: [1, 2, 3] }); expect(g.look).toEqual([]); g.input('b', { t: 'set', l: [5] }); expect(g.look).toEqual([]); g.input('a', { t: 'set', l: [5, 3] }); expect(g.view('b')).toMatchObject({ look: [] }); run(g, 3); expect(g.free).toBe(1);
     g.free = 6; expect(g.rankKeys()).toEqual({ a: 1, b: 0, c: 0, d: 0 }); g.free = 7; expect(g.rankKeys()).toEqual({ a: 0, b: 1, c: 1, d: 1 });
-    expect(rankRewards({ a: 1, b: 0, c: 0, d: 0 }, ids, new Rng(1)).map((r) => r.souls)).toEqual([8, 4, 4, 4]); expect(rankRewards({ a: 0, b: 1, c: 1, d: 1 }, ids, new Rng(1)).map((r) => r.souls)).toEqual([6, 6, 6, 2]);
+    expect(rankRewards({ a: 1, b: 0, c: 0, d: 0 }, ids, new Rng(1)).map((r) => r.coins)).toEqual([8, 4, 4, 4]); expect(rankRewards({ a: 0, b: 1, c: 1, d: 1 }, ids, new Rng(1)).map((r) => r.coins)).toEqual([6, 6, 6, 2]);
   });
   it('Grab Âm Phủ: v 60 đón được, 61 thì chưa, đổi vai sau trạm 2 và 4, lệnh vai cũ bị bỏ, va cọc chỉ phạt một lần', () => {
     const mk = () => new TaxiGame(ids, new Rng(1), { teams: [['a', 'b'], ['c', 'd']] }).start() as TaxiGame;
@@ -153,23 +95,28 @@ describe('minigame', () => {
 describe('trận đấu', () => {
   const bots = (n: number) => N.slice(0, n).map((x, i) => ({ id: x, name: x, seat: i, bot: true }));
   const play = (m: Match) => { let i = 0; while (!m.over && i++ < 40 * 60 * 30) m.tick(1 / 40); return m; };
-  it.each([2, 3, 4])('%i bot chơi trọn trận, số dư không âm', (n) => { for (let s = 1; s <= 12; s++) { const m = play(new Match(bots(n), { seed: s * 77 })); expect(m.over).toBe(true); for (const p of m.players) { expect(p.souls).toBeGreaterThanOrEqual(0); expect(p.hp).toBeGreaterThan(0); expect(p.tickets).toBeGreaterThanOrEqual(0); expect(p.items.length).toBeLessThanOrEqual(3); expect(stopAt([p.pos])).toBeLessThan(BOARD.length); } } });
-  it('Trận đầy đủ 10 vòng: không trò nào lặp, bốn trò chia phe không đứng cạnh nhau; ít người thì ít vòng hơn', () => {
-    expect([2, 3, 4].map((n) => new Match(bots(n), { seed: 1 }).rounds)).toEqual([8, 9, 10]);
+  it.each([2, 3, 4])('%i bot chơi trọn trận: người thắng luôn đủ ba cúp, hạng 2–4 xếp theo cúp rồi xu', (n) => {
+    for (let s = 1; s <= 25; s++) {
+      const m = play(new Match(bots(n), { seed: s * 77 })), o = m.final!.order; expect(m.over).toBe(true); expect(o[0]!.cups).toBe(3); for (const x of o.slice(1)) expect(x.cups).toBeLessThan(3);
+      for (let i = 2; i < o.length; i++) { const a = o[i - 1]!, b = o[i]!; expect(a.cups > b.cups || (a.cups === b.cups && a.coins >= b.coins)).toBe(true); }
+      for (const p of m.players) { expect(p.coins).toBeGreaterThanOrEqual(0); expect(p.items.length).toBeLessThanOrEqual(3); expect(BOARD[p.pos]).toBeDefined(); }
+    }
+  });
+  it('xếp lịch 10 trò đầu: không lặp, bốn trò chia phe không đứng cạnh nhau; ít người thì ít trò hơn', () => {
+    expect([2, 3, 4].map((n) => matchRounds(n, 10))).toEqual([8, 9, 10]);
     for (let s = 1; s < 150; s++) for (const n of [2, 3, 4]) { const pool = KINDS.filter((k) => n >= PLAYERS[k][0] && n <= PLAYERS[k][1]), r = [0, 0, 8, 9, 10][n]!, k = schedule(r, pool, new Rng(s)); expect(new Set(k).size).toBe(r); if (n < 4) continue; const side = k.map((x) => !!SIDES[x]); expect(side.filter(Boolean).length).toBe(4); expect(side.some((x, i) => i && x && side[i - 1])).toBe(false); expect(k.filter((x) => SIDES[x] === 'solo').length).toBe(2); }
   });
-  it('trận sau trong cùng phòng ưu tiên trò chưa chơi', () => { const book = newRoleBook(); new Match(bots(4), { seed: 3, book }); const a = book.seen!; new Match(bots(4), { seed: 4, book }); const b = book.seen!; expect(a.length).toBe(10); expect(b.filter((k) => SIDES[k] && a.includes(k))).toEqual([]); expect(b.filter((k) => a.includes(k)).length).toBeLessThanOrEqual(4); });
-  it('chơi thật: cả trận kể cả quyết đấu không gặp lại trò nào', () => { for (let s = 1; s < 25; s++) { const m = new Match(bots(4), { seed: s }), seen: string[] = []; let key = ''; while (!m.over) { m.tick(1 / 20); const k = `${m.round}/${m.duel}`; if (k !== key) { key = k; seen.push(m.mgKind!); } } expect(new Set(seen).size).toBe(seen.length); expect(seen.length).toBe(m.duel ? 11 : 10); const t = new Match(bots(4), { seed: s }), q = t as unknown as { settle(): void; plan5: string[] }; q.settle(); expect(t.duel).toBe(true); expect(q.plan5).not.toContain(t.mgKind); } });
-  it('kế hoạch bí mật không lộ trong dữ liệu của người khác', () => {
-    const m = new Match(bots(3).map((b) => ({ ...b, bot: false })), { seed: 4 }); while (m.phase !== 'plan') m.tick(0.1);
-    m.input('An', { t: 'plan', move: ride('Chi'), locked: true }); const v = m.view('Bình'); expect(v.players[0]!.ready).toBe(true); expect(JSON.stringify(v)).not.toContain('"on":"Chi"'); expect(m.view('An').you!.plan.move).toEqual(ride('Chi'));
+  it('trận kéo dài bao nhiêu vòng cũng hết sạch trò mới lặp lại, và không trò nào hai vòng liền', () => {
+    for (const n of [2, 3, 4]) for (let s = 1; s < 30; s++) { const m = new Match(bots(n), { seed: s }) as unknown as { kindOf(r: number): string; pool: string[] }, k = Array.from({ length: 40 }, (_, i) => m.kindOf(i + 1)), z = m.pool.length; for (let i = 0; i + z <= 40; i += z) expect(new Set(k.slice(i, i + z)).size).toBe(z); expect(k.some((x, i) => i > 0 && x === k[i - 1])).toBe(false); }
   });
+  it('trận sau trong cùng phòng ưu tiên trò chưa chơi', () => { const book = newRoleBook(); play(new Match(bots(4), { seed: 3, book })); const a = [...book.seen!], m = new Match(bots(4), { seed: 4, book }) as unknown as { deck: string[] }; const again = m.deck.slice(0, 10).filter((k) => (a as string[]).includes(k)), own = a.filter((k) => !SIDES[k]).length; expect(a.length).toBeGreaterThan(3); /* tám trò tự chơi, mỗi trận xếp sáu: chỉ được lặp phần không thể tránh, trò chia phe thì không lặp */ expect(again.length).toBe(Math.max(0, own - 2)); expect(again.some((k) => SIDES[k as keyof typeof SIDES])).toBe(false); });
+  it('món đang bán và túi đồ của người khác không lộ', () => { const m = new Match(bots(3), { seed: 4 }); m.players[0]!.items = ['swap', 'dep']; const v = m.view('Bình'); expect(v.players[0]!.itemCount).toBe(2); expect(JSON.stringify(v.players)).not.toContain('swap'); expect(m.view('An').you!.items).toEqual(['swap', 'dep']); });
   it('bỏ lệnh cũ, trùng, sai giai đoạn', () => {
-    const m = new Match(bots(2).map((b) => ({ ...b, bot: false })), { seed: 4, id: 'x' }), c = { m: 'x', r: 1, p: 'mgIntro' as const, s: 1, i: { t: 'ready' as const } };
-    expect(m.command('An', { ...c, m: 'y' })).toBe(false); expect(m.command('An', { ...c, p: 'plan' })).toBe(false); expect(m.command('An', c)).toBe(true); expect(m.command('An', c)).toBe(false); while (m.phase !== 'mg') m.tick(0.05); const f = { m: 'x', r: 1, p: 'mg' as const, i: { t: 'mv' as const, x: 1, y: 0 } }; expect(m.command('Bình', { ...f, s: 5, f: '9.sai' })).toBe(false); expect(m.command('Bình', { ...f, s: 6, f: m.mg!.phaseId })).toBe(true); expect(m.command('Bình', null as never)).toBe(false);
+    const m = new Match(bots(2).map((b) => ({ ...b, bot: false })), { seed: 4, id: 'x', mode: 'minigame', rounds: 2 }), c = { m: 'x', r: 1, p: 'mgIntro' as const, s: 1, i: { t: 'ready' as const } };
+    expect(m.command('An', { ...c, m: 'y' })).toBe(false); expect(m.command('An', { ...c, p: 'turn' })).toBe(false); expect(m.command('An', c)).toBe(true); expect(m.command('An', c)).toBe(false); while (m.phase !== 'mg') m.tick(0.05); const f = { m: 'x', r: 1, p: 'mg' as const, i: { t: 'mv' as const, x: 1, y: 0 } }; expect(m.command('Bình', { ...f, s: 5, f: '9.sai' })).toBe(false); expect(m.command('Bình', { ...f, s: 6, f: m.mg!.phaseId })).toBe(true); expect(m.command('Bình', null as never)).toBe(false);
   });
   it('đọc luật 60 giây, chỉ qua sớm khi cả hội sẵn sàng; người rớt mạng không bắt cả hội đợi', () => {
-    const mk = () => new Match(bots(4).map((b) => ({ ...b, bot: false })), { seed: 4 }), wait = (m: Match, s: number) => { for (let i = 0; i < s * 20; i++) m.tick(0.05); };
+    const mk = () => new Match(bots(4).map((b) => ({ ...b, bot: false })), { seed: 4, mode: 'minigame', rounds: 2 }), wait = (m: Match, s: number) => { for (let i = 0; i < s * 20; i++) m.tick(0.05); };
     const a = mk(); wait(a, 59); expect(a.phase).toBe('mgIntro'); wait(a, 1.2); expect(a.phase).toBe('count');
     const b = mk(); for (const n of N.slice(0, 3)) b.input(n, { t: 'ready' }); wait(b, 5); expect(b.phase).toBe('mgIntro'); b.input('Dũng', { t: 'ready' }); wait(b, 0.5); expect(b.phase).toBe('count');
     const c = mk(); for (const n of N) c.input(n, { t: 'ready' }); wait(c, 1.6); expect(c.phase).toBe('count');
@@ -177,6 +124,6 @@ describe('trận đấu', () => {
   });
   it('trò nào cũng có mục tiêu, ba bước và ghi chú', () => { for (const k of KINDS) { const m = MG[k]; expect(m.steps).toHaveLength(3); for (const t of [m.goal, ...m.steps, m.note]) { expect(t.length).toBeGreaterThan(10); expect(t.length).toBeLessThan(125); } } });
   it('bản mẫu Cướp Gà: một trò rồi vào bục trao giải', () => { for (let s = 1; s < 10; s++) { const m = play(new Match(bots(4), { seed: s, mode: 'minigame', rounds: 1, kinds: ['chicken'] })); expect(m.phase).toBe('end'); expect(m.view('An').rank).toHaveLength(4); } });
-  it('cả phòng bỏ máy: hòa, quyết đấu một lần rồi bốc thăm, trận vẫn kết thúc', () => { const m = play(new Match(bots(3).map((b) => ({ ...b, bot: false })), { seed: 9, rounds: 1, kinds: ['chicken'] })); expect(m.over).toBe(true); });
-  it('chế độ chỉ minigame: hòa thì đồng hạng, không quyết đấu', () => { const m = play(new Match(bots(3).map((b) => ({ ...b, bot: false })), { seed: 9, mode: 'minigame', rounds: 1, kinds: ['chicken'] })); expect(m.duel).toBe(false); expect(m.view('An').rank!.map((r) => r.rank)).toEqual([1, 1, 1]); });
+  it('cả phòng bỏ máy: xúc xắc tự đổ, trận vẫn kết thúc', () => { const m = new Match(bots(3).map((b) => ({ ...b, bot: false })), { seed: 9, kinds: ['chicken'] }); let i = 0; while (!m.over && i++ < 10 * 60 * 60 * 3) m.tick(0.1); expect(m.over).toBe(true); });
+  it('chế độ chỉ minigame: hòa thì đồng hạng', () => { const m = play(new Match(bots(3).map((b) => ({ ...b, bot: false })), { seed: 9, mode: 'minigame', rounds: 1, kinds: ['chicken'] })); expect(m.view('An').rank!.map((r) => r.rank)).toEqual([1, 1, 1]); });
 });

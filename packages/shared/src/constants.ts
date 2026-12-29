@@ -1,72 +1,70 @@
-import type { CellType, ClaimId, EventId, ItemId, MgKind } from './types.ts';
+import type { CellType, ItemId, MgKind } from './types.ts';
 
-/** Toàn bộ số liệu cân bằng nằm ở đây. Số có ghi "(tự đặt)" là chỗ tài liệu thiết kế chưa cho số. */
+/** Toàn bộ số liệu cân bằng nằm ở đây. */
 export const RULES = {
-  /** Số vòng của Trận đầy đủ. Ít trò hợp số người hơn thì ít vòng hơn, để không trò nào lặp (xem matchRounds) */
-  rounds: 10,
+  /** Trận đầy đủ chơi tới khi có người đủ cúp. `deckFirst` trò đầu được xếp xen kẽ cho cân, `maxRounds` chỉ để trận bỏ hoang không chạy mãi */
+  deckFirst: 10,
+  maxRounds: 40,
   minPlayers: 2,
   maxPlayers: 4,
-  maxHp: 10,
-  startTickets: 3,
+  /** Đủ chừng này cúp là thắng ngay */
+  cupsToWin: 3,
+  cupPrice: 20,
+  startCoins: 10,
   maxItems: 3,
-  dice: 6,
-  soulsPerPoint: 5,
-  leftoverPerPoint: 10,
-  fareMax: 3,
-  deathDrop: 0.4,
-  depDmg: 2,
-  phaoDmg: 3,
-  phaoRange: 2,
-  magnetMax: 4,
-  bananaSteps: 2,
-  burnDmg: 3, // (tự đặt)
-  tollSouls: 4, // (tự đặt)
-  trapDmg: 3, // (tự đặt)
-  trapSouls: 2, // (tự đặt) người đặt bẫy hưởng
-  rainCells: 5, // (tự đặt)
-  rainSouls: 3, // (tự đặt)
-  shopOffers: 3, // (tự đặt)
+  plusSteps: 4,
+  minusSteps: 4,
+  magnetMax: 6,
+  depCoins: 4,
+  depBack: 3,
+  bananaCoins: 5,
+  coinCell: [3, 6] as [number, number],
+  tollCell: [3, 6] as [number, number],
+  burnCoins: 6,
+  /** Đi ngang ngân hàng phải gửi; dừng đúng ô thì rút hết két */
+  bankPass: 2,
+  bankStart: 5,
+  startPass: 5,
+  shopOffers: 3,
+  /** Cúp mới mọc cách mọi người ít nhất chừng này bước */
+  cupGap: 5,
   rewards: { 1: [8], 2: [6, 3], 3: [7, 5, 3], 4: [8, 6, 4, 2] } as Record<number, number[]>,
 };
 
-/** Giây. `planFirst` dài hơn vì vòng đầu còn phải đọc luật. */
-/** `mgIntro` là thời gian đọc luật tối đa; chỉ qua sớm khi mọi người đang có mặt đều bấm Sẵn sàng. */
-export const TIME = { mgIntro: 60, count: 3, reward: 4, rewardPick: 8, plan: 15, planFirst: 25, choice: 10, resolveTail: 0.5 };
+/** Giây. `mgIntro` là thời gian đọc luật tối đa; chỉ qua sớm khi mọi người đang có mặt đều bấm Sẵn sàng. */
+export const TIME = { tour: 10, order: 12, orderShow: 3.4, turn: 20, fork: 10, choice: 14, away: 2.5, mgIntro: 60, count: 3, reward: 4, rewardPick: 8, resolveTail: 0.35 };
 
-export interface ItemDef { name: string; desc: string; aim: 'player' | 'cell' | 'self'; price: number }
+/** aim: ai bị nhắm. `other` người khác, `any` kể cả mình, `cell` một ô, `num` tự chọn số, `self` dùng ngay, `auto` tự kích hoạt */
+export interface ItemDef { name: string; desc: string; aim: 'other' | 'any' | 'cell' | 'num' | 'self' | 'auto'; price: number; /** Tỉ lệ nhặt được */ w: number }
 export const ITEMS: Record<ItemId, ItemDef> = {
-  dep: { name: 'Dép Của Mẹ', desc: `Ném trúng một người, gây ${RULES.depDmg} sát thương`, aim: 'player', price: 3 },
-  phao: { name: 'Pháo Âm Phủ', desc: `Gây ${RULES.phaoDmg} sát thương cho mọi đối thủ cách ô nổ tối đa ${RULES.phaoRange} ô`, aim: 'cell', price: 5 },
-  magnet: { name: 'Nam Châm', desc: `Hút tối đa ${RULES.magnetMax} linh hồn của một người`, aim: 'player', price: 4 },
-  banana: { name: 'Vỏ Chuối', desc: `Bắt một tài xế đi thêm ${RULES.bananaSteps} ô. Ném trúng người đi ké thì được trả lại`, aim: 'player', price: 3 },
-  shield: { name: 'Khiên Linh Hồn', desc: 'Chặn đòn tấn công đầu tiên nhắm vào bạn vòng này', aim: 'self', price: 3 },
-  ext: { name: 'Bình Cứu Hỏa', desc: 'Miễn bẫy và ô nguy hiểm tại ô đích vòng này', aim: 'self', price: 3 },
+  plus: { name: 'Nước Tăng Lực', desc: `Lượt này đi thêm ${RULES.plusSteps} bước`, aim: 'self', price: 4, w: 3 },
+  minus: { name: 'Kẹo Kéo', desc: `Một người bị dính chân, lượt tới bớt ${RULES.minusSteps} bước`, aim: 'other', price: 4, w: 3 },
+  cheat: { name: 'Xúc Xắc Gian', desc: 'Tự chọn số bước từ 1 đến 12', aim: 'num', price: 8, w: 2 },
+  swap: { name: 'Hoán Hồn', desc: 'Đổi chỗ với một người', aim: 'other', price: 8, w: 2 },
+  magnet: { name: 'Nam Châm', desc: `Hút của một người tối đa ${RULES.magnetMax} xu`, aim: 'other', price: 6, w: 3 },
+  pick: { name: 'Tay Nhám', desc: 'Trộm một món bất kỳ trong túi người khác', aim: 'other', price: 4, w: 2 },
+  dep: { name: 'Dép Của Mẹ', desc: `Ném một người lùi ${RULES.depBack} ô và rơi ${RULES.depCoins} xu`, aim: 'other', price: 4, w: 3 },
+  reverse: { name: 'Quay Xe', desc: 'Bắt một người quay đầu đi ngược chiều, kể cả chính bạn', aim: 'any', price: 4, w: 3 },
+  banana: { name: 'Vỏ Chuối', desc: `Đặt ở một ô. Ai đi vào thì trượt, đứng lại đó và rơi ${RULES.bananaCoins} xu cho bạn`, aim: 'cell', price: 4, w: 3 },
+  tow: { name: 'Dây Kéo Xe', desc: 'Lôi một người đi theo bạn suốt lượt này', aim: 'other', price: 5, w: 2 },
+  mix: { name: 'Loa Phường', desc: 'Cả hội bị xáo chỗ đứng cho nhau', aim: 'self', price: 5, w: 1 },
+  movecup: { name: 'Dời Cúp', desc: 'Cúp chạy sang chỗ khác', aim: 'self', price: 6, w: 1.5 },
+  shield: { name: 'Khiên Linh Hồn', desc: 'Để trong túi, tự chặn món đầu tiên nhắm vào bạn', aim: 'auto', price: 5, w: 2 },
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 
-export const EVENTS: Record<EventId, { name: string; desc: string }> = {
-  noride: { name: 'Cấm Đi Ké', desc: 'Vòng này ai cũng phải tự lái' },
-  taxi: { name: 'Taxi Miễn Phí', desc: 'Đi ké không tốn vé. Đi vòng tròn vẫn đứng im cả lũ' },
-  rain: { name: 'Mưa Tiền', desc: `Dừng ở ô có tiền rơi được thêm ${RULES.rainSouls} linh hồn` },
-};
-
-export const CLAIMS: Record<ClaimId, string> = {
-  bank: 'Tao ra Ngân Hàng, leo lên!',
-  item: 'Tao đi kiếm đồ, đi cùng không?',
-  trust: 'Uy tín, tao không lừa đâu.',
-  solo: 'Đừng đi ké tao, có bẫy đấy!',
-};
-
+const [c0, c1] = RULES.coinCell, [t0, t1] = RULES.tollCell;
 export const CELLS: Record<CellType, { name: string; desc: string }> = {
-  start: { name: 'Cổng Luân Hồi', desc: 'Nơi xuất phát và hồi sinh' },
-  soul: { name: 'Linh Hồn', desc: 'Nhận 2–4 linh hồn' },
-  burn: { name: 'Lò Thiêu', desc: `Mất ${RULES.burnDmg} máu` },
-  toll: { name: 'Trạm Thu Phí', desc: `Mất ${RULES.tollSouls} linh hồn` },
-  item: { name: 'Quầy Đồ Cúng', desc: 'Nhận một vật phẩm ngẫu nhiên' },
-  shop: { name: 'Tiệm Cầm Đồ', desc: 'Mua một món bằng linh hồn' },
-  bank: { name: 'Ngân Hàng Địa Phủ', desc: `Cứ ${RULES.soulsPerPoint} linh hồn đổi 1 điểm hồi sinh` },
-  event: { name: 'Quẻ Bói', desc: 'Nhận một hiệu ứng bất ngờ' },
-  trap: { name: 'Bẫy', desc: `Bẫy đang bật: mất ${RULES.trapDmg} máu, ${RULES.trapSouls} linh hồn về tay chủ bẫy. Bẫy tắt: tài xế được đặt bẫy` },
+  start: { name: 'Cổng Chợ', desc: `Đi qua hoặc dừng lại được ${RULES.startPass} xu` },
+  coin: { name: 'Ô Tiền', desc: `Nhặt được ${c0}–${c1} xu` },
+  toll: { name: 'Trạm Thu Phí', desc: `Mất ${t0}–${t1} xu` },
+  burn: { name: 'Lò Thiêu', desc: `Cháy mất một món trong túi, túi rỗng thì mất ${RULES.burnCoins} xu` },
+  item: { name: 'Quầy Đồ Cúng', desc: 'Nhặt một vật phẩm ngẫu nhiên' },
+  shop: { name: 'Tiệm Cầm Đồ', desc: 'Mua một vật phẩm bằng xu' },
+  bank: { name: 'Ngân Hàng Địa Phủ', desc: `Đi ngang phải gửi ${RULES.bankPass} xu. Dừng đúng ô thì rút sạch két` },
+  event: { name: 'Quẻ Bói', desc: 'Hên xui, chuyện gì cũng có thể xảy ra' },
+  turn: { name: 'Vòng Xoay', desc: 'Quay đầu, từ giờ đi ngược chiều' },
+  warp: { name: 'Cửa Âm', desc: 'Chui vào cửa này, chui ra ở cửa kia' },
 };
 
 /** `steps`: đúng 3 bước, mỗi bước một ý, khớp với ba đoạn của phần minh hoạ (client/src/game/demo.ts). `note`: điều cần biết thêm. */

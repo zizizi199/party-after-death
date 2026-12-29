@@ -1,4 +1,4 @@
-import type { EventId, ItemId, LobbyView, MatchView, MgView, Mood, StatMap } from '@pad/shared';
+import type { ItemId, LobbyView, MatchView, MgView, Mood, StatMap } from '@pad/shared';
 import { create } from 'zustand';
 import type { OnlineSession } from './net/online.ts';
 import type { Session } from './net/session.ts';
@@ -16,9 +16,12 @@ interface State {
   photos: string[];
   /** Lời Diêm Vương đang hiện */
   mc: { text: string; mood: Mood; n: number } | null;
-  notice: { event: EventId; n: number } | null;
+  notice: { icon: string; title: string; text: string; n: number } | null;
+  /** Đang xem toàn cảnh bản đồ */
+  map: boolean;
+  chat: { id: string; name: string; seat: number; text: string; n: number }[]; chatOpen: boolean;
 }
-export const useApp = create<State>(() => ({ screen: 'home', session: null, view: null, viewAt: 0, lobby: null, link: 'ok', muted: false, touch: matchMedia('(pointer: coarse)').matches, busy: '', error: '', loaded: 0, aim: null, mgv: null, mc: null, notice: null, wipe: null, photos: [] }));
+export const useApp = create<State>(() => ({ screen: 'home', session: null, view: null, viewAt: 0, lobby: null, link: 'ok', muted: false, touch: matchMedia('(pointer: coarse)').matches, busy: '', error: '', loaded: 0, aim: null, mgv: null, mc: null, notice: null, wipe: null, photos: [], map: false, chat: [], chatOpen: false }));
 export const app = { get: useApp.getState, set: useApp.setState };
 export const online = () => { const s = app.get().session; return s?.kind === 'online' ? (s as OnlineSession) : null; };
 /** Bản xem thử không có máy chủ thì ẩn phần chơi online. */
@@ -40,4 +43,7 @@ export const live = {
 export const timeLeft = () => { const { view, viewAt } = app.get(); return view ? Math.max(0, view.endsIn - (performance.now() - viewAt) / 1000) : 0; };
 let n = 0;
 export const speak = (text: string, mood: Mood) => app.set({ mc: { text, mood, n: ++n } });
-export const announce = (event: EventId) => app.set({ notice: { event, n: ++n } });
+let said = '';
+/** Biển báo giữa màn hình. `key` để một chuyện không báo hai lần. */
+export const announce = (key: string, icon: string, title: string, text = '') => { if (key === said) return; said = key; app.set({ notice: { icon, title, text, n: ++n } }); };
+export const nextId = () => ++n;

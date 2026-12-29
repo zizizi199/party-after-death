@@ -8,7 +8,7 @@ export function Wipe() {
   return w && <div key={w.n} className={`wipe ${w.out ? 'out' : ''}`} aria-hidden={!w.title}><div className="puffs l" /><div className="sheet"><Street /><div className="wsign"><b>{w.title}</b>{w.sub && <span>{w.sub}</span>}</div></div><div className="puffs r" /></div>;
 }
 const Street = () => <><i className="street" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}pho-dem.webp)` }} /><i className="rideshade" /><i className="ride" style={{ backgroundImage: `url(${RIDE})` }} /></>;
-const TIPS = ['Đi ké thì nhớ hỏi ai cầm lái.', 'Ba người đi ké lẫn nhau thì không ai đi đâu cả.', 'Gửi ngân hàng sớm, gục thì mất 40% linh hồn đang cầm.', 'Tài xế bật bình cứu hỏa mà rủ bạn lên xe thì nên nghi ngờ.', 'Thuyền gỗ luôn an toàn. Thuyền vàng thì tùy bạn bè.', 'Đang ôm gà thì đừng đứng ở góc sân.'];
+const TIPS = ['Cúp chỉ bán cho người có tiền. Nghèo thì đứng ngắm.', 'Đi ngang ngân hàng phải gửi 2 xu. Dừng đúng ô thì rút sạch két.', 'Khiên để trong túi là tự chặn, không cần bấm.', 'Đứa nào sắp mua cúp thì ném dép đứa đó.', 'Vỏ chuối đặt trước chỗ cúp là đẹp nhất.', 'Thuyền gỗ luôn an toàn. Thuyền vàng thì tùy bạn bè.', 'Đang ôm gà thì đừng đứng ở góc sân.'];
 export function Loading({ text }: { text?: string }) {
   const n = useApp((s) => s.loaded), [gone, set] = useState(false), done = !text && n >= 1;
   useEffect(() => { if (!done) return; const t = setTimeout(() => set(true), 750); return () => clearTimeout(t); }, [done]);

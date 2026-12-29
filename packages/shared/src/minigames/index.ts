@@ -34,7 +34,7 @@ const fresh = (l: MgKind[], seen: MgKind[], rng: Rng) => { const m = rng.shuffle
 export function teamNight(n: number, solo: boolean, rng: Rng, seen: MgKind[] = []): MgKind[] { const bag = { solo: fresh(TEAM_SET.filter((k) => SIDES[k] === 'solo'), seen, rng), pairs: fresh(TEAM_SET.filter((k) => SIDES[k] === 'pairs'), seen, rng) }; return Array.from({ length: n }, (_, i) => { const l = bag[(i % 2 === 0) === solo ? 'solo' : 'pairs']; return l[Math.floor(i / 2) % l.length]!; }); }
 /** Số trò chia phe trong một trận: trận ngắn tối đa một, trận 10 vòng thì bốn (hai trò một đấu ba, hai trò hai đấu hai) */
 export const sideQuota = (n: number) => (n >= 8 ? Math.round(n * 0.4) : 1);
-/** Số vòng của Trận đầy đủ: 10, hoặc ít hơn khi số người không đủ 10 trò khác nhau */
+/** Số trò được xếp lịch trước: `want`, hoặc ít hơn khi số người không đủ chừng ấy trò khác nhau */
 export const matchRounds = (players: number, want: number) => { const ok = KINDS.filter((k) => players >= PLAYERS[k][0] && players <= PLAYERS[k][1]), side = ok.filter((k) => SIDES[k]).length; return Math.max(1, Math.min(want, ok.length - side + Math.min(side, sideQuota(want)))); };
 /**
  * Xếp lịch một trận: không trò nào lặp lại, có đủ vận động + bí mật + canh giờ, không lặp nhóm cơ chế liền nhau nếu còn lựa chọn,
