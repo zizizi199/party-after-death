@@ -4,7 +4,7 @@ import type { CellType, ItemId, MgKind } from './types.ts';
 export const RULES = {
   /** Trận đầy đủ chơi tới khi có người đủ cúp. `deckFirst` trò đầu được xếp xen kẽ cho cân, `maxRounds` chỉ để trận bỏ hoang không chạy mãi */
   deckFirst: 10,
-  maxRounds: 40,
+  maxRounds: 200,
   minPlayers: 2,
   maxPlayers: 4,
   /** Đủ chừng này cúp là thắng ngay */
@@ -12,8 +12,10 @@ export const RULES = {
   cupPrice: 20,
   startCoins: 10,
   maxItems: 3,
-  plusSteps: 4,
-  minusSteps: 4,
+  /** Đi bằng một viên xúc xắc (người dùng chốt 29/12/2026): bàn cờ nhỏ, hai viên đi quá xa */
+  dieMax: 6,
+  plusSteps: 3,
+  minusSteps: 3,
   magnetMax: 6,
   depCoins: 4,
   depBack: 3,
@@ -39,7 +41,7 @@ export interface ItemDef { name: string; desc: string; aim: 'other' | 'any' | 'c
 export const ITEMS: Record<ItemId, ItemDef> = {
   plus: { name: 'Nước Tăng Lực', desc: `Lượt này đi thêm ${RULES.plusSteps} bước`, aim: 'self', price: 4, w: 3 },
   minus: { name: 'Kẹo Kéo', desc: `Một người bị dính chân, lượt tới bớt ${RULES.minusSteps} bước`, aim: 'other', price: 4, w: 3 },
-  cheat: { name: 'Xúc Xắc Gian', desc: 'Tự chọn số bước từ 1 đến 12', aim: 'num', price: 8, w: 2 },
+  cheat: { name: 'Xúc Xắc Gian', desc: `Tự chọn số bước từ 1 đến ${RULES.dieMax}`, aim: 'num', price: 8, w: 2 },
   swap: { name: 'Hoán Hồn', desc: 'Đổi chỗ với một người', aim: 'other', price: 8, w: 2 },
   magnet: { name: 'Nam Châm', desc: `Hút của một người tối đa ${RULES.magnetMax} xu`, aim: 'other', price: 6, w: 3 },
   pick: { name: 'Tay Nhám', desc: 'Trộm một món bất kỳ trong túi người khác', aim: 'other', price: 4, w: 2 },

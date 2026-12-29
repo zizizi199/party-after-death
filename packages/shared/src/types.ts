@@ -30,7 +30,7 @@ export interface Effect { id: Pid; coins?: number; got?: ItemId; lost?: ItemId; 
 export type StepBody =
   | { t: 'item'; by: Pid; item: ItemId; target: Pid | null; cell: number | null; fx: Effect[] }
   /** plus / minus: bước cộng, trừ thêm; gian: số tự chọn */
-  | { t: 'dice'; by: Pid; dice: [number, number]; plus: number; minus: number; total: number; gian: boolean }
+  | { t: 'dice'; by: Pid; dice: number; plus: number; minus: number; total: number; gian: boolean }
   /** who: người đi rồi tới người bị kéo theo. pops: xu cộng trừ khi đi ngang ô thứ i của đường. left: số bước còn lại khi tới cuối đoạn */
   | { t: 'move'; who: Pid[]; path: number[]; pops: { i: number; coins: number }[]; left: number; back?: boolean }
   | { t: 'jump'; to: Record<Pid, number>; why: 'swap' | 'mix' | 'warp' }

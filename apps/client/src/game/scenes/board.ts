@@ -244,12 +244,12 @@ export class BoardScene {
     }
     if (this.jumps.some((j) => j.t >= j.d)) { this.jumps = this.jumps.filter((j) => j.t < j.d); this.arrange(); }
   }
-  /** Hai viên xúc xắc tung lên trên đầu rồi dừng ở số của máy chủ */
+  /** Một viên xúc xắc tung lên trên đầu rồi dừng ở số của máy chủ */
   private diceArt(dt: number) {
-    const d = this.dice!, s = this.s, { st } = d; d.t += dt; const [x, y] = this.at(st.by), [X, Y, k] = s.P(x, y), R = 0.8, roll = d.t < R && !st.gian, u = Math.min(1, d.t / R), up = 2.15 + (roll ? Math.sin(u * Math.PI) * 1.3 : 0), q = roll ? 1 : 1 + Math.max(0, 0.3 - (d.t - R)) * 0.7;
+    const d = this.dice!, s = this.s, { st } = d; d.t += dt; const [x, y] = this.at(st.by), [X, Y, k] = s.P(x, y), R = 0.8, roll = d.t < R && !st.gian, u = Math.min(1, d.t / R), up = 2 + (roll ? Math.sin(u * Math.PI) * 1.3 : 0), q = roll ? 1 : 1 + Math.max(0, 0.3 - (d.t - R)) * 0.7;
     if (d.t - dt < R && d.t >= R) { sfx.gavel(); s.shake = 0.12; }
-    st.dice.forEach((n, i) => { if (!n) return; s.batch.push({ z: 58, f: `do.xx${roll ? 1 + (Math.floor(s.time * 20 + i * 3) % 6) : n}.0`, x: X + (st.dice[1] ? (i ? 0.52 : -0.52) : 0) * k * q, y: Y - (up + (i && roll ? 0.25 : 0)) * k, s: U * 0.95 * k * q, rot: roll ? d.t * (i ? -15 : 13) : i ? 0.06 : -0.06 }); });
-    if (!roll) s.mark('sum', `${st.plus ? `+${st.plus} ` : ''}${st.minus ? `−${st.minus} ` : ''}${st.plus || st.minus ? '= ' : ''}${st.total} bước`, X, Y - 3.35 * k, 'shout');
+    s.batch.push({ z: 58, f: `do.xx${roll ? 1 + (Math.floor(s.time * 20) % 6) : st.dice}.0`, x: X, y: Y - up * k, s: U * 1.1 * k * q, rot: roll ? d.t * 13 : -0.06 });
+    if (!roll) s.mark('sum', `${st.plus ? `+${st.plus} ` : ''}${st.minus ? `−${st.minus} ` : ''}${st.plus || st.minus ? '= ' : ''}${st.total} bước`, X, Y - 2.8 * k, 'shout');
   }
   private projectiles(dt: number) {
     const s = this.s, end: (() => void)[] = []; for (const p of this.fly) { p.t += dt; const u = Math.min(1, p.t / p.d), [X, Y, k] = s.P(p.a[0] + (p.b[0] - p.a[0]) * u, p.a[1] + (p.b[1] - p.a[1]) * u); s.batch.push({ z: 57, f: p.f, x: X, y: Y - (0.7 + Math.sin(u * Math.PI) * p.h) * k, s: U * p.s * k, rot: Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) < 0.1 ? Math.sin(u * TAU) * 0.3 : p.t * 14 }); if (u >= 1 && p.end) end.push(p.end); }

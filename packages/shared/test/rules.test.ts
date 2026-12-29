@@ -94,7 +94,7 @@ describe('minigame', () => {
 
 describe('trận đấu', () => {
   const bots = (n: number) => N.slice(0, n).map((x, i) => ({ id: x, name: x, seat: i, bot: true }));
-  const play = (m: Match) => { let i = 0; while (!m.over && i++ < 40 * 60 * 30) m.tick(1 / 40); return m; };
+  const play = (m: Match) => { let i = 0; while (!m.over && i++ < 40 * 60 * 90) m.tick(1 / 40); return m; };
   it.each([2, 3, 4])('%i bot chơi trọn trận: người thắng luôn đủ ba cúp, hạng 2–4 xếp theo cúp rồi xu', (n) => {
     for (let s = 1; s <= 25; s++) {
       const m = play(new Match(bots(n), { seed: s * 77 })), o = m.final!.order; expect(m.over).toBe(true); expect(o[0]!.cups).toBe(3); for (const x of o.slice(1)) expect(x.cups).toBeLessThan(3);
@@ -109,7 +109,11 @@ describe('trận đấu', () => {
   it('trận kéo dài bao nhiêu vòng cũng hết sạch trò mới lặp lại, và không trò nào hai vòng liền', () => {
     for (const n of [2, 3, 4]) for (let s = 1; s < 30; s++) { const m = new Match(bots(n), { seed: s }) as unknown as { kindOf(r: number): string; pool: string[] }, k = Array.from({ length: 40 }, (_, i) => m.kindOf(i + 1)), z = m.pool.length; for (let i = 0; i + z <= 40; i += z) expect(new Set(k.slice(i, i + z)).size).toBe(z); expect(k.some((x, i) => i > 0 && x === k[i - 1])).toBe(false); }
   });
-  it('trận sau trong cùng phòng ưu tiên trò chưa chơi', () => { const book = newRoleBook(); play(new Match(bots(4), { seed: 3, book })); const a = [...book.seen!], m = new Match(bots(4), { seed: 4, book }) as unknown as { deck: string[] }; const again = m.deck.slice(0, 10).filter((k) => (a as string[]).includes(k)), own = a.filter((k) => !SIDES[k]).length; expect(a.length).toBeGreaterThan(3); /* tám trò tự chơi, mỗi trận xếp sáu: chỉ được lặp phần không thể tránh, trò chia phe thì không lặp */ expect(again.length).toBe(Math.max(0, own - 2)); expect(again.some((k) => SIDES[k as keyof typeof SIDES])).toBe(false); });
+  it('trận sau trong cùng phòng ưu tiên trò chưa chơi', () => {
+    // Tám trò tự chơi, mười vòng đầu xếp sáu; mười hai trò chia phe, xếp bốn: chỉ lặp phần không thể tránh
+    for (const len of [4, 7, 10, 14]) for (let s = 1; s < 30; s++) { const book = newRoleBook(), first = new Match(bots(4), { seed: s }) as unknown as { kindOf(r: number): (typeof KINDS)[number] }; const seen = Array.from({ length: len }, (_, i) => first.kindOf(i + 1)); book.seen = [...seen]; const deck = (new Match(bots(4), { seed: s + 99, book }) as unknown as { deck: (typeof KINDS)[number][] }).deck.slice(0, 10), again = deck.filter((k) => seen.includes(k)); expect(again.filter((k) => !SIDES[k]).length).toBe(Math.max(0, seen.filter((k) => !SIDES[k]).length - 2)); if (len <= 10) expect(again.some((k) => SIDES[k])).toBe(false); }
+    const book = newRoleBook(), m = play(new Match(bots(4), { seed: 3, book })); expect(book.seen!.length).toBe(m.round - 1); // người thắng mua cúp cuối trước minigame của vòng đó
+  });
   it('món đang bán và túi đồ của người khác không lộ', () => { const m = new Match(bots(3), { seed: 4 }); m.players[0]!.items = ['swap', 'dep']; const v = m.view('Bình'); expect(v.players[0]!.itemCount).toBe(2); expect(JSON.stringify(v.players)).not.toContain('swap'); expect(m.view('An').you!.items).toEqual(['swap', 'dep']); });
   it('bỏ lệnh cũ, trùng, sai giai đoạn', () => {
     const m = new Match(bots(2).map((b) => ({ ...b, bot: false })), { seed: 4, id: 'x', mode: 'minigame', rounds: 2 }), c = { m: 'x', r: 1, p: 'mgIntro' as const, s: 1, i: { t: 'ready' as const } };

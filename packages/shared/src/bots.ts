@@ -53,17 +53,17 @@ export class Bot {
     const lead = [...foes].sort((a, b) => b.cups * 30 + b.coins - a.cups * 30 - a.coins)[0]!, money = [...foes].sort((a, b) => b.coins - a.coins)[0]!, near = foes.filter((p) => p.coins >= RULES.cupPrice).sort((a, b) => toCup(a) - toCup(b))[0];
     for (const it of this.rng.shuffle(me.items)) {
       const go = (target?: Pid, cell?: number, n?: number) => m.input(this.id, { t: 'use', item: it, target, cell, n });
-      if (it === 'plus' && ((rich && mine > 5 && mine < 17) || this.rng.chance(0.25)) && go()) return true;
-      if (it === 'cheat' && rich && mine <= 12 && go(undefined, undefined, mine)) return true;
+      if (it === 'plus' && ((rich && mine > 3 && mine < 10) || this.rng.chance(0.25)) && go()) return true;
+      if (it === 'cheat' && rich && mine <= RULES.dieMax && go(undefined, undefined, mine)) return true;
       if (it === 'magnet' && money.coins >= 4 && go(money.id)) return true;
       if (it === 'swap') { const g = foes.filter((p) => toCup(p) + 4 < mine)[0]; if (rich && g && go(g.id)) return true; }
-      if (it === 'reverse') { if (rich && travel(me.pos, t.cup, me.dir > 0 ? -1 : 1) + 6 < mine && go(me.id)) return true; if (near && toCup(near) < 10 && go(near.id)) return true; }
-      if (it === 'minus' && near && toCup(near) < 13 && go(near.id)) return true;
+      if (it === 'reverse') { if (rich && travel(me.pos, t.cup, me.dir > 0 ? -1 : 1) + 4 < mine && go(me.id)) return true; if (near && toCup(near) < 7 && go(near.id)) return true; }
+      if (it === 'minus' && near && toCup(near) < 8 && go(near.id)) return true;
       if (it === 'dep' && go((near ?? lead).id)) return true;
       if (it === 'tow' && near && toCup(near) < mine - 4 && go(near.id)) return true;
       if (it === 'pick') { const g = this.rng.shuffle(foes.filter((p) => p.items.length))[0]; if (g && go(g.id)) return true; }
-      if (it === 'banana') { const g = near ?? lead, way = pathTo(g.pos, t.cup, g.dir), c = way[Math.min(way.length - 2, this.rng.int(2, 6))]; if (c !== undefined && go(undefined, c)) return true; }
-      if ((it === 'movecup' || it === 'mix') && near && toCup(near) < 8 && !(rich && mine < 8) && go()) return true;
+      if (it === 'banana') { const g = near ?? lead, way = pathTo(g.pos, t.cup, g.dir), c = way[Math.min(way.length - 2, this.rng.int(1, 5))]; if (c !== undefined && go(undefined, c)) return true; }
+      if ((it === 'movecup' || it === 'mix') && near && toCup(near) < 6 && !(rich && mine < 6) && go()) return true;
     }
     return false;
   }

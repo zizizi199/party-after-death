@@ -7,7 +7,7 @@ Bản 0.8 chơi được trọn trận, online hoặc với bot. Bốn kiểu ch
 ## Luật bàn cờ
 
 - Mở trận: máy quay lia khắp bản đồ, cả hội đổ xúc xắc để chọn thứ tự đi, giữ nguyên cả trận.
-- Tới lượt: dùng tối đa một vật phẩm, đổ hai xúc xắc, đi hết số bước. Tới ngã rẽ thì tự chọn đường.
+- Tới lượt: dùng tối đa một vật phẩm, đổ một viên xúc xắc, đi hết số bước. Tới ngã rẽ thì tự chọn đường.
 - Cúp giá 20 xu. Tới hoặc đi ngang chỗ cúp mà đủ xu thì mua luôn, cúp khác mọc ở chỗ cách mọi người.
 - Đủ 3 cúp là thắng ngay, không giới hạn số vòng. Hạng 2–4 xếp theo cúp, rồi xu, rồi số trò thắng.
 - Trò không lặp cho tới khi chơi hết sạch các trò hợp số người.

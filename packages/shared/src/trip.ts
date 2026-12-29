@@ -75,7 +75,7 @@ export class Trip {
     if (!p.items.includes(it)) return false; const aim = ITEMS[it].aim, t = this.players.find((k) => k.id === target);
     if (aim === 'auto') return false; if (aim === 'other' && (!t || t === p)) return false; if (aim === 'any' && !t) return false;
     if (it === 'pick' && !t!.items.length) return false; if (it === 'magnet' && !t!.coins) return false;
-    if (aim === 'num') return Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 12;
+    if (aim === 'num') return Number.isInteger(n) && (n as number) >= 1 && (n as number) <= RULES.dieMax;
     if (aim === 'cell') return Number.isInteger(cell) && !!BOARD[cell as number] && cell !== this.cup && BOARD[cell as number]!.type !== 'start' && !this.bananas.some((b) => b.cell === cell);
     return true;
   }
@@ -110,7 +110,7 @@ export class Trip {
 
   // ---------- đi ----------
   roll(p: PlayerState) {
-    const a = this.rng.int(1, 6), b = this.rng.int(1, 6), gian = p.fixed > 0, d: [number, number] = gian ? [Math.min(6, Math.ceil(p.fixed / 2)), p.fixed - Math.min(6, Math.ceil(p.fixed / 2))] : [a, b], total = Math.max(1, d[0] + d[1] + p.plus - p.slow);
+    const n = this.rng.int(1, RULES.dieMax), gian = p.fixed > 0, d = gian ? p.fixed : n, total = Math.max(1, d + p.plus - p.slow);
     this.push(p.plus || p.slow ? 2.3 : 1.7, { t: 'dice', by: p.id, dice: d, plus: p.plus, minus: p.slow, total, gian });
     this.left = total; this.walker = p; p.plus = p.fixed = p.slow = 0; this.walk();
   }
