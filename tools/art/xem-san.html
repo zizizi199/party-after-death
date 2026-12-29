@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#000"><canvas id=c></canvas>
+<script type=module>
+import { paintArena, ARENA as A } from './arena.js'; import { CHARS } from './chars.js'; import { chicken, npc, lantern } from './props.js';
+const c=document.getElementById('c'); paintArena(c); const g=c.getContext('2d'); const S=1.6/215*A.ppu;
+const d=(f,x,y,s=S,o)=>{g.setTransform(1,0,0,1,0,0);g.translate((x+A.w/2)*A.ppu,(y*A.k+A.cy+A.h/2)*A.ppu);g.scale(s,s);f.draw(g,o);};
+if(location.hash){ d(npc(0,0),-3,-5.2,S*.6,8);d(npc(1,1),-2,-5.1,S*.6,8);d(npc(2,2),2.4,-5.1,S*.6,8);d(npc(0,3),3.4,-5.2,S*.6,8);
+ d(CHARS.boo({face:'go',lean:.3,tr:1,ph:1,front:[-70,-58],back:[72,-70]}),-3.4,-1);d(CHARS.mochi({face:'laugh',front:[-10,-48],back:[60,-50]}),2.6,-2.2);
+ d(chicken({run:1,l:1,w:.5}),1,.6,S*.8);d(CHARS.bones({face:'panic',front:[-74,-130],back:[96,-120]}),4.2,2);d(CHARS.devil({face:'grit',front:[-78,-168],back:[88,-164]}),-1.6,3); }
+document.title='ok';
+</script>

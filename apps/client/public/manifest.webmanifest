@@ -1,0 +1,1 @@
+{ "name": "Party After Death – Hội Bạn Âm Phủ", "short_name": "Hội Bạn Âm Phủ", "start_url": "./", "display": "fullscreen", "orientation": "landscape", "background_color": "#432358", "theme_color": "#432358", "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }] }

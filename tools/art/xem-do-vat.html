@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#8544A3"><canvas id=c></canvas>
+<script type=module>
+import { chicken, FX, ICONS } from './props.js'; import { grain } from './ink.js';
+const c=document.getElementById('c'); c.width=2000; c.height=1000; const g=c.getContext('2d'); let i=0;
+const d=(f,x,y,s=1,o)=>{g.save();g.translate(x,y);g.scale(s,s);f.draw(g,o);g.restore();};
+[{face:'calm',beak:0,w:-.9},{run:1,l:0,w:.8,lean:.2},{run:1,l:1.6,w:0,lean:.2},{run:1,l:3.1,w:-.6,lean:.2},{run:1,l:4.7,w:.4,lean:.2},{face:'mad',run:1,l:1,w:1,lean:.25},{w:1},{w:-1}].forEach(o=>d(chicken(o),140+i++*245,250));
+i=0; for(const k in FX) for(const f of FX[k]) { d(f(),80+(i%16)*122,410+Math.floor(i/16)*150,.75); i++; }
+i=0; for(const k in ICONS) d(ICONS[k](),70+i++*115,900,1,9);
+grain(g,c.width,c.height); document.title='ok';
+</script>

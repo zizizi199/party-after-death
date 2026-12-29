@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#8544A3"><canvas id=c></canvas>
+<script type=module>
+import { FRAMES2, RAW2 } from './frames.js';
+const q=new URLSearchParams(location.search),re=new RegExp(q.get('t')||'.'),L=FRAMES2.filter(f=>re.test(f.name)),n=8,W=250; const c=document.getElementById('c'); c.width=W*n; c.height=Math.ceil(L.length/n)*W; const g=c.getContext('2d');
+L.forEach((f,i)=>{g.save();g.translate(i%n*W+W/2,Math.floor(i/n)*W+W*.78);g.scale(.55,.55);f.fig().draw(g,f.out);g.restore();g.fillStyle='#fff';g.font='14px sans-serif';g.fillText(f.name,i%n*W+6,Math.floor(i/n)*W+16);});
+document.title='ok';
+</script>

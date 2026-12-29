@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#000"><canvas id=c></canvas><script type=module>
+import { paintBoard, BAN } from './banco.js'; import { paintArena, ARENA } from './arena.js'; import { cell } from './do.js'; import { vua } from './vua.js';
+const c=document.getElementById('c'),q=new URLSearchParams(location.search),k=q.get('k');
+const cells=await (await fetch('./o.json')).json();
+if(k==='ban'){paintBoard(c,cells);const g=c.getContext('2d');const d=(f,x,y,s,o)=>{g.setTransform(1,0,0,1,0,0);g.translate((x+BAN.w/2)*BAN.ppu,(y*BAN.k+BAN.cy+BAN.h/2)*BAN.ppu);g.scale(s,s);f.draw(g,o);};const S=1.62/215*BAN.ppu;cells.forEach(o=>d(cell(o.type),o.x,o.y-.1,S*1.02,9));d(vua('calm',0),-1.25,1.0,S*.86);}
+else paintArena(c,k); document.title='ok';
+</script>

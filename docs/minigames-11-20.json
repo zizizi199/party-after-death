@@ -1,0 +1,445 @@
+{
+  "version": "0.2",
+  "shared": {
+    "tickMs": 50,
+    "practiceMs": 8000,
+    "countdownMs": 3000,
+    "resultMs": 4000,
+    "inputTimeoutMs": 250,
+    "world": [
+      960,
+      640
+    ],
+    "radius": 22,
+    "speed": 240,
+    "dashDistance": 96,
+    "dashMs": 150,
+    "dashCooldownMs": 1800,
+    "rewards": {
+      "2": [
+        6,
+        3
+      ],
+      "3": [
+        7,
+        5,
+        3
+      ],
+      "4": [
+        8,
+        6,
+        4,
+        2
+      ]
+    }
+  },
+  "games": [
+    {
+      "number": 11,
+      "id": "pearl",
+      "title": "Ai Nuốt Ngọc?",
+      "category": "Đánh lạc hướng",
+      "mode": "one_vs_rest",
+      "players": [
+        4
+      ],
+      "goal": "Ba ma chuyền viên ngọc trong bụng. Thầy bói chỉ được khám một đứa!",
+      "rounds": 5,
+      "phasesMs": {
+        "deal": 1000,
+        "pass1": 2000,
+        "pass2": 2000,
+        "inspect": 2000,
+        "reveal": 1000
+      },
+      "phaseOrder": [
+        "deal",
+        "pass1",
+        "pass2",
+        "inspect",
+        "reveal"
+      ],
+      "durationMs": 40000,
+      "settings": {
+        "soloTarget": 3,
+        "scans": 2,
+        "lanes": 3
+      },
+      "action": "pass {to:0..2} | scan {seat:0..2} | inspect {seat:0..2}",
+      "play": "Mỗi lượt máy chủ giấu ngọc vào bụng một trong ba ma. Cả đội biết người giữ. Hai nhịp liên tiếp, cả ba đều chỉ vào một người, kể cả chính mình. Chỉ hướng của người giữ ngọc có hiệu lực. Hai người kia diễn động tác giả. Thầy bói nhìn cả ba mũi tên sau từng nhịp rồi đoán ai đang giữ ngọc.",
+      "input": "Ma chạm chân dung hoặc bấm 1–3. Thầy bói cũng chọn bằng 1–3. Trong nhịp đầu, có thể dùng một lượt soi bằng cách chọn ghế và bấm nút Mắt hoặc Space. Soi đúng một người, trả lời có/không sau nhịp đầu. Cả ván chỉ soi được hai lần. Cuối nhịp hai mới nhập dự đoán chính thức.",
+      "server": "Sau mỗi nhịp, lấy owner mới bằng choices[owner cũ]. Không chuyển dây chuyền trong cùng nhịp. Không bấm là tự chỉ mình. Gửi owner riêng cho phe ma. Thầy bói thấy mũi tên, không nhận owner. Phép soi trừ ngay khi lệnh hợp lệ đầu tiên được nhận. Kết quả soi chỉ hiện cho thầy bói. Mỗi lượt chọn lại người giữ ngọc ngẫu nhiên đều.",
+      "score": "Thầy bói đúng ít nhất 3 trong 5 lượt thì thắng. Bỏ đoán tính sai. Chơi đủ 5 lượt kể cả khi đã phân thắng bại để thu thập số đo cân bằng.",
+      "visual": "Ba ma bụng tròn đứng thẳng hàng. Khi khám, ma ho ra ngọc hoặc một chiếc dép. Lật lại hai đường chuyền thật trong pha cuối bằng nét vàng. Đồng đội diễn trò bằng nút cười riêng, không bắt buộc dùng mic.",
+      "example": "Ban đầu A giữ. A chỉ B, B chỉ C, C chỉ B. Ngọc sang B. Nhịp sau B chỉ A nên cuối cùng A giữ. Thầy bói khám C thì trượt.",
+      "qa": "Cả ba cùng chỉ C khiến C chắc chắn giữ ngọc. Soi sau khi khóa nhịp đầu bị từ chối. Không gửi đáp án trong dữ liệu replay trước reveal. Nếu thầy thường thắng quá dễ, thử giảm còn một lần soi."
+    },
+    {
+      "number": 12,
+      "id": "hotpot",
+      "title": "Lẩu Ma Biết Chạy",
+      "category": "Rượt bắt và cứu bạn",
+      "mode": "one_vs_rest",
+      "players": [
+        4
+      ],
+      "goal": "Đôi đũa bắt ma viên. Đồng đội có thể húc vào đũa để cứu!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 45000
+      },
+      "phaseOrder": [
+        "play"
+      ],
+      "durationMs": 45000,
+      "settings": {
+        "arena": [
+          480,
+          320,
+          270
+        ],
+        "aimSpeed": 345,
+        "grabRadius": 88,
+        "windupMs": 450,
+        "holdMs": 1250,
+        "cdMs": 1100,
+        "rescueRadius": 110,
+        "dashDistance": 110,
+        "dashMs": 200,
+        "dashCdMs": 2200,
+        "respawnMs": 1500,
+        "shieldMs": 1400,
+        "soloTarget": 5
+      },
+      "action": "aim {x,y} + grab {} | move {x,y} + dash {}",
+      "play": "Một người điều khiển đôi đũa trên nồi lẩu. Ba người là ma viên chạy trong nồi. Đũa kẹp được một viên sẽ đứng yên 1,25 giây trước khi gắp ra bát. Đồng đội lao vào đầu đũa trong khoảng này sẽ giải cứu thành công. Người bị ăn trở lại ngay sau 1,5 giây.",
+      "input": "Đũa dùng cần ảo hoặc WASD để di chuyển tâm và Space để kẹp. Ma viên dùng cùng bộ nút để chạy và lướt. Hướng lướt là hướng di chuyển cuối, mặc định hướng về tâm. Không cần ngắm bằng chuột.",
+      "server": "Tâm nồi (480,320), giới hạn tâm vật thể trong bán kính 270. Ba ma xuất phát đều trên vòng bán kính 180. Đũa ở giữa, tốc độ 345. Khi kẹp, cố định tâm, báo vùng 88 trong 450 ms. Kẹp ma hợp lệ gần nhất, hòa thì xoay ưu tiên. Ma bị kẹp không di chuyển. Quét cả đoạn lướt 110 trong 200 ms của đồng đội còn tự do, đến cách đầu đũa ≤110 thì cứu. Chỉ xét cứu sau khi kẹp thành công. Hồi lướt 2,2 giây. Đũa hồi 1,1 giây sau khi trượt, bị cứu hoặc ăn. Hồi sinh tại điểm xuất phát xa đũa nhất. Được cứu hoặc hồi sinh thì miễn kẹp 1,4 giây.",
+      "score": "Đũa ăn ít nhất 5 viên trong 45 giây để thắng. Một ma có thể bị ăn nhiều lần. Cứu đúng tick chuyển sang bát vẫn được ưu tiên. Viên đang kẹp khi hết giờ không tính.",
+      "visual": "Nước lẩu đỏ, ba viên có tai và dấu hiệu riêng. Hiện vùng kẹp thật, thanh cứu giảm dần và đường chỉ tới nạn nhân. Khi hụt, hai đầu đũa bật ngược.",
+      "example": "Đũa đã ăn 4 viên. Bị đồng đội húc cứu ở lần thứ 5 thì vẫn có 4. Gắp trọn thêm một viên mới đạt 5.",
+      "qa": "Hai ma cùng lướt chỉ tạo một sự kiện cứu. Kiểm tra va chạm khi lướt xuyên tâm. Ma vừa thoát không bị kẹp tiếp ngay. Điều chỉnh thời gian cứu trước khi đổi ngưỡng thắng."
+    },
+    {
+      "number": 13,
+      "id": "grandpa",
+      "title": "Đừng Đánh Thức Cụ",
+      "category": "Tham lam và phản xạ",
+      "mode": "one_vs_rest",
+      "players": [
+        4
+      ],
+      "goal": "Cụ mở mắt là bỏ tay khỏi đĩa. Càng tham càng dễ mất bánh!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 40000
+      },
+      "phaseOrder": [
+        "play"
+      ],
+      "durationMs": 40000,
+      "settings": {
+        "awakenings": 6,
+        "warningMs": 400,
+        "openMs": 900,
+        "cooldownMs": 2500,
+        "bankMs": 2000,
+        "stunMs": 1500,
+        "teamTarget": 34
+      },
+      "action": "wake {} | steal {down:boolean}",
+      "play": "Cụ ma nằm bên mâm bánh. Ba cháu giữ nút để lén lấy bánh. Cứ đủ hai giây tích lũy sẽ cất được một cái. Nhả tay bảo toàn tiến độ. Cụ có sáu lần mở mắt và nhìn thấy ba cánh tay đang thò ra. Cụ chọn đúng lúc cả nhóm đang tham để bắt quả tang.",
+      "input": "Mỗi vai chỉ dùng Space hoặc nút lớn. Cụ bấm để thức. Ma con giữ để lấy, nhả để giả ngủ. Nút phải tự nhả khi mất focus. Không cần bấm liên tục.",
+      "server": "Cụ hắng giọng 400 ms, mở mắt 900 ms rồi nghỉ 2,5 giây trước lần tiếp theo. Mỗi lần thức chỉ bắt mỗi ma một lần. Mở mắt mà tay vẫn thò ra hoặc bấm trộm khi cụ đang nhìn thì mất phần tiến độ dở, mất tối đa một bánh đã cất của chính mình và bị khựng 1,5 giây. Không tích khi cụ đang nhìn. Cụ thấy tay, chỉ đội thấy thanh tích dở. Nếu thao tác nhả cùng tick mở mắt, xử lý nhả trước.",
+      "score": "Đội đủ 34 bánh sau 40 giây thì thắng. Mỗi người có túi riêng, tổng là điểm đội. Túi không bao giờ âm. Chỉ chốt cuối ván vì cụ có thể tịch thu bánh đã cất.",
+      "visual": "Cận cảnh cụ trùm chăn, ba cánh tay kéo dài, lông mày nhướn và biểu tượng chuông trước khi tỉnh. Lúc bị bắt, ma giả vờ lau bàn.",
+      "example": "A có 4 bánh và 1.950 ms dở. Nhả đúng lúc thì giữ nguyên. Nếu bị bắt, A còn 3 bánh và 0 ms dở. Túi cuối [12,10,12] đủ thắng.",
+      "qa": "Một lần thức kéo dài 18 tick không được phạt 18 lần. Không tăng tiến độ lúc choáng. Nếu đội luôn thắng chỉ bằng nhả khi thấy chuông, thử tăng mục tiêu lên 38 hoặc giảm báo trước từng 50 ms."
+    },
+    {
+      "number": 14,
+      "id": "fan",
+      "title": "Quạt Bay Chợ Ma",
+      "category": "Chia vị trí phòng thủ",
+      "mode": "one_vs_rest",
+      "players": [
+        4
+      ],
+      "goal": "Một người thổi bay ba quầy. Ba chủ quán chạy sang đỡ hàng cho nhau!",
+      "rounds": 10,
+      "phasesMs": {
+        "aim": 1600,
+        "brace": 1500,
+        "reveal": 900
+      },
+      "phaseOrder": [
+        "aim",
+        "brace",
+        "reveal"
+      ],
+      "durationMs": 40000,
+      "settings": {
+        "patterns": [
+          [
+            3,
+            0,
+            0
+          ],
+          [
+            2,
+            1,
+            0
+          ]
+        ],
+        "teamTarget": 23
+      },
+      "action": "gust {power:[int,int,int]} | guard {stall:0..2}",
+      "play": "Chợ có ba quầy trái, giữa, phải. Quỷ Gió chia ba luồng gió thành 3–0–0 hoặc 2–1–0 theo thứ tự bất kỳ. Quỷ thấy vị trí phòng thủ của nhịp trước. Đội chỉ biết quầy nguy hiểm nhất khi gió đã khóa. Mỗi người chạy sang một quầy để đỡ một luồng. Có thể dồn cả ba người vào một quầy.",
+      "input": "Quỷ chọn ô chính bằng 1–3, rồi chọn tiếp ô phụ. Chọn cùng ô hai lần để dồn cả ba. Đội bấm 1–3 trong 1,5 giây sau cảnh báo. Mỗi người chỉ dịch được sang quầy kế bên hoặc ở nguyên. Các thay đổi dự kiến của bạn hiện ngay cho đồng đội bằng chân dung mờ.",
+      "server": "Ba người bắt đầu mỗi người một quầy. Chỉ chấp nhận mẫu trong settings hoặc hoán vị. Quỷ không chọn thì lấy ngẫu nhiên đều trong 9 mẫu. Máy chủ chỉ phát chỉ số quầy mạnh nhất. Ma không chọn ở nguyên. Khóa đồng thời, đếm người từng quầy và giữ vị trí đó cho lượt sau. Không được nhảy thẳng từ trái sang phải.",
+      "score": "Số món cứu = tổng min(sức gió, số người đỡ) tại ba quầy. Đội giữ ít nhất 23 trên 30 món thì thắng. Mọi người luôn thấy số món còn cần. Món rơi chỉ dùng để chấm nhịp hiện tại.",
+      "visual": "Biển hàng bánh, đèn lồng, vàng mã. Trước khi gió tới, chỉ cờ quầy chính dựng lên. Sau khi lộ, đồ không ai đỡ bay dính mặt chủ quán.",
+      "example": "Gió [2,0,1], người đỡ [2,1,0] thì cứu 2. Nếu cả ba dồn trái cũng cứu 2 và nhịp sau không ai kịp sang phải.",
+      "qa": "Gió [1,1,1] không hợp lệ. Cấm đổi gió sau khi lộ quầy chính. Bảo đảm không gửi quầy phụ qua hiệu ứng. Nếu phe ba yếu, thử hạ mục tiêu một món."
+    },
+    {
+      "number": 15,
+      "id": "auction",
+      "title": "Đấu Giá Kiếp Sau",
+      "category": "Quản lý ngân sách",
+      "mode": "one_vs_rest",
+      "players": [
+        4
+      ],
+      "goal": "Một đại gia đấu ba con ma nghèo. Tiền đã đặt mất luôn dù có thắng hay không!",
+      "rounds": 5,
+      "phasesMs": {
+        "bid": 6500,
+        "reveal": 1500
+      },
+      "phaseOrder": [
+        "bid",
+        "reveal"
+      ],
+      "durationMs": 40000,
+      "settings": {
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "soloCoins": 18,
+        "teamCoinsEach": 6,
+        "tie": "split-half"
+      },
+      "action": "bid {coins:int}",
+      "play": "Đại gia giữ 18 xu, mỗi ma có 6 xu. Xáo năm món trị giá 1,2,3,4,5 điểm và công khai thứ tự từ đầu. Mọi người cùng đặt giá kín. Ba ma cộng giá lại, nhìn được ý định đồng đội nhưng không chuyển xu cho nhau. Cuối lượt cả hai phe mất toàn bộ số xu đã đặt. Giá cả hai bên được công khai sau khi khóa.",
+      "input": "Chạm thanh số nguyên hoặc dùng trái/phải điều chỉnh, có nút 0 và Tất tay. Bản hợp lệ cuối trước hạn được tính. Không bấm đặt 0. Đội chỉ thấy thanh dự kiến của nhau. Ví minigame độc lập với bàn cờ.",
+      "server": "Mỗi lượt chỉ trừ tiền một lần. Kiểm tra số nguyên từ 0 tới số dư cá nhân. Để tránh tấn công bằng spam cập nhật đồng đội, chỉ gửi bản dự kiến mới nhất mỗi 100 ms. Hai phe cùng biết tổng xu còn lại của nhau. Nếu cả hai đều hết xu, vẫn chia đều giá trị món còn lại.",
+      "score": "Giá cao hơn lấy đủ giá trị. Giá bằng nhau kể cả 0–0 thì chia đôi. Máy chủ dùng đơn vị nửa điểm, tổng cố định 30. So sánh hai tổng sau năm món. Bằng nhau là hòa bốn người.",
+      "visual": "Các món gồm dép thần, bát phở, xe máy, sổ đỏ và vé đầu thai. Khi ba ma cùng bấm Tất tay cho món 1 điểm, cả ba nhìn ví rỗng rồi nhìn nhau.",
+      "example": "Món 5 điểm, đại gia đặt 6, đội đặt [1,3,2]. Cả hai được 2,5 điểm và mất 6 xu mỗi bên. Nếu là lượt đầu, ba ví còn [5,3,4].",
+      "qa": "Cấm đặt 7 khi ví có 6. Lệnh lặp không trừ hai lần. Hết xu không được tự vay. Nếu hai bên luôn sao chép nhau dẫn tới hòa, thử giấu giá trị món cuối đến lượt 4 trong phòng thử."
+    },
+    {
+      "number": 16,
+      "id": "palanquin",
+      "title": "Kiệu Cưới Chạy Trốn",
+      "category": "Phối hợp hai đầu",
+      "mode": "pairs",
+      "players": [
+        4
+      ],
+      "goal": "Mỗi người giữ một đầu kiệu. Né cổng và đừng làm cô dâu văng xuống sông!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 45000
+      },
+      "phaseOrder": [
+        "play"
+      ],
+      "durationMs": 45000,
+      "settings": {
+        "lanes": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "stepMs": 300,
+        "maxGap": 2,
+        "gates": 10,
+        "firstFrontMs": 3000,
+        "intervalMs": 4400,
+        "backDelayMs": 800
+      },
+      "action": "step {dir:-1|1}",
+      "play": "Hai đội cùng rước dâu trên hai đường giống nhau. Một ma gánh đầu trước, bạn kia gánh đầu sau. Kiệu tự chạy. Mỗi cổng có hai khe xanh, đôi khi lệch nhau. Đầu trước đi qua trước 0,8 giây, nên đồng đội phải đợi đúng nhịp mới rẽ. Cùng lúc lệch nhau quá hai làn thì kiệu nghiêng.",
+      "input": "Chạm mũi tên hoặc A/D để dịch một làn. Mỗi lần cách tối thiểu 300 ms. Nút giữ được lặp theo nhịp đó. Hai chấm ma đánh dấu hai đầu trên cùng màn. Vệt bánh xe cho thấy khe dành cho đồng đội. Mỗi đội chỉ xem sân mình, đối thủ hiện thanh điểm.",
+      "server": "Bắt đầu hai đầu ở làn 2 trong 5 làn 0–4. Cổng đầu cắt đầu trước ở giây 3, cứ 4,4 giây có thêm một cổng, đầu sau qua muộn 800 ms. Hiện cả cặp mục tiêu trước 2,5 giây, cùng seed hai đội. Sinh vị trí đích cách nhau tối đa 2. Chốt hai đầu theo thời điểm riêng. Nếu chênh lệch vị trí thực >2 liên tục 500 ms trong khoảng từ khi hiện cổng tới lúc đuôi qua, đánh dấu lật, dừng tính cổng ấy, đặt lại hai đầu giữa đường khi cổng kết thúc. Khi ngoài cửa sổ này, chỉ cảnh báo lệch.",
+      "score": "Mỗi đầu đúng +1, cả hai đúng thưởng thêm 1. Lật được 0 cả cổng. Sau 10 cổng so tổng điểm, tối đa 30. Nếu hòa so số cổng hoàn hảo rồi số lần lật ít hơn.",
+      "visual": "Cô dâu ma bật nắp kiệu hét khi quá nghiêng, hoa giấy bắn ra nếu cả hai đúng. Khi lật, cô dâu bám vào đèn lồng rồi rơi lại kiệu.",
+      "example": "Khe [1,3], đầu trước ở 1 lúc 3,0 giây, đầu sau ở 3 lúc 3,8 giây, không lật thì +3. Đầu trước dịch đi sau khi đã qua vẫn được giữ điểm.",
+      "qa": "Không lấy vị trí hai đầu cùng một tick. Lệch 450 ms rồi trở lại không lật. Lệch đúng 500 ms thì lật. Hai đội phải nhận cùng vị trí khe và tick chốt."
+    },
+    {
+      "number": 17,
+      "id": "portrait",
+      "title": "Truy Nã Nhầm Ma",
+      "category": "Truyền tin",
+      "mode": "pairs",
+      "players": [
+        4
+      ],
+      "goal": "Một người xem mặt nghi phạm. Người kia chỉ có ba manh mối để bắt đúng ma!",
+      "rounds": 6,
+      "phasesMs": {
+        "view": 2000,
+        "hint": 3000,
+        "catch": 2000,
+        "reveal": 1000
+      },
+      "phaseOrder": [
+        "view",
+        "hint",
+        "catch",
+        "reveal"
+      ],
+      "durationMs": 48000,
+      "settings": {
+        "features": [
+          "hat",
+          "teeth",
+          "tail",
+          "prop"
+        ],
+        "variants": 3,
+        "candidates": 6,
+        "maxHints": 3
+      },
+      "action": "hint {attribute:0..3} | catch {slot:0..5}",
+      "play": "Một người thấy chân dung nghi phạm, người kia thấy sáu ma xếp hàng. Họ chọn manh mối bằng biểu tượng. Người nhìn mẫu chỉ được phát ba trong bốn đặc điểm. Người bắt có thể bấm gợi ý một đặc điểm còn thiếu ngay trong pha hint. Đổi vai sau mỗi lượt.",
+      "input": "Bốn nút mũ, răng, đuôi, đồ cầm tay ứng với 1–4. Chọn thuộc tính thì game tự phát đúng giá trị cho đồng đội. Người bắt yêu cầu một đặc điểm bằng cùng bộ nút trong pha hint, sau đó bấm 1–6 trong pha catch để chốt một lần. Không cần đọc chữ hay nhận dạng màu.",
+      "server": "Mỗi đặc điểm có ba hình. Sinh sáu bộ khác nhau, chọn mục tiêu và kiểm tra có ít nhất một bộ ba đặc điểm xác định duy nhất mục tiêu. Tạo ít nhất hai ma mỗi con chỉ khác mục tiêu ở một mục riêng, khiến việc chọn manh mối có ý nghĩa. Gửi riêng mẫu cho nhân chứng và hàng ma cho người bắt. Hai đội cùng đề, xáo vị trí độc lập. Không nhận manh mối trùng. Mất kết nối thì giữ những gì đã gửi.",
+      "score": "Bắt đúng +2. Thưởng 1 nếu dùng tối đa hai manh mối và hai hoặc ít hơn manh mối đã gửi đủ để xác định duy nhất mục tiêu trong sáu ma. Không thưởng vì đoán mò. Sai hoặc không chọn được 0. Sau 6 lượt so tổng điểm, sau đó số lần đúng.",
+      "visual": "Phòng nhận dạng tội phạm, bảng đo chiều cao, sáu nghi phạm dáng giống nhau. Sau mỗi lượt hiện chân dung cạnh người bị bắt và khoanh chi tiết sai. Không bật camera người chơi.",
+      "example": "Mục tiêu [0,1,0,2]. Nếu chỉ nó có mũ 0 và đuôi 0 thì gửi hai biểu tượng ấy và chọn đúng được 3. Nếu còn một ma cũng thỏa thì chọn đúng chỉ được 2.",
+      "qa": "Đối chiếu đúng ID sau khi trộn. Chỉ đổi vai một lần khi sang lượt mới. Thử bằng ảnh xám. Dùng vài trăm seed để kiểm tra đề có nghiệm."
+    },
+    {
+      "number": 18,
+      "id": "kitchen",
+      "title": "Bếp Âm Dương",
+      "category": "Quản lý hai công đoạn",
+      "mode": "pairs",
+      "players": [
+        4
+      ],
+      "goal": "Một người ném nguyên liệu, một người nấu. Đừng để nồi phở ra món chè!",
+      "rounds": 2,
+      "phasesMs": {
+        "cook": 23000,
+        "swap": 2000
+      },
+      "phaseOrder": [
+        "cook",
+        "swap"
+      ],
+      "durationMs": 50000,
+      "settings": {
+        "buffer": 2,
+        "orderMs": 5000,
+        "orders": 4,
+        "ingredients": [
+          "noodle",
+          "beef",
+          "scallion",
+          "egg"
+        ],
+        "sendCdMs": 400,
+        "stunMs": 750
+      },
+      "action": "send {item:0..3} | take {} | trash {} | serve {}",
+      "play": "Người đứng phía chợ gửi nguyên liệu vào băng chuyền có hai chỗ. Người đứng phía bếp nhìn công thức ba thành phần có thứ tự, quyết định cho món đầu hàng vào nồi hay bỏ thùng rác. Sau một hiệp đổi vai. Đồng đội có thể chỉ vào nguyên liệu cần tiếp theo.",
+      "input": "Người gửi dùng bốn nút 1–4 tương ứng phở, bò, hành, trứng. Đầu bếp bấm A nhận, D bỏ, Space giao hoặc chạm ba nút lớn. Bấm vào hình nguyên liệu trong công thức để ping cho bạn. Màn người gửi hiện biểu tượng cần tiếp theo, chỉ đầu bếp thấy cả dãy.",
+      "server": "Mỗi hiệp 3 giây chuẩn bị rồi 4 đơn, mỗi đơn 5 giây. Hai đội có công thức giống nhau. Hiện ba nguyên liệu khác nhau theo thứ tự. Hàng đợi FIFO, gửi tối đa một món mỗi 400 ms. Cùng tick thì xử lý bếp trước rồi mới thêm nguyên liệu. Nhận sai bỏ món đó và khựng bếp 750 ms, giữ nguyên phần nấu đúng. Bỏ rác không phạt. Mỗi tick tối đa một thao tác bếp, không nhận thêm sau khi đủ ba món. Chặn gửi khi đầy. Xóa hàng và nồi đầu mỗi đơn. Kết thúc hiệp 2 dùng pha swap làm màn tóm tắt.",
+      "score": "Giao đủ ba đúng trước hạn được 3, nếu chưa từng nhận sai và không đổ rác thêm 1. Không tự giao nếu chưa bấm. Mỗi đơn chỉ tính một lần. Hai đội so tổng sau 8 đơn, rồi so số đơn hoàn thành.",
+      "visual": "Băng chuyền ngang ngắn, đầu ma bán hàng thò qua cửa, nguyên liệu vẽ to. Nhận sai thì nồi nổ khói đen, mặt đầu bếp dính hành. Ping nhắc nguyên liệu tối đa hai lần mỗi giây.",
+      "example": "Đơn [phở,bò,hành]. Gửi phở rồi trứng. Bếp nhận phở, bỏ trứng và nhận đúng bò, hành, giao trước hạn được 3. Giao hoàn hảo được 4.",
+      "qa": "Gửi khi đủ hai ô không làm mất nguyên liệu cũ. Nút giao giữ lâu không tính điểm hai lần. Không để lệnh hiệp trước lọt sang hiệp sau."
+    },
+    {
+      "number": 19,
+      "id": "shuttle",
+      "title": "Đá Cầu Qua Mộ",
+      "category": "Đối kháng theo nhịp",
+      "mode": "pairs",
+      "players": [
+        4
+      ],
+      "goal": "Đỡ cầu, chuyền cho bạn hoặc sút ngay vào khoảng trống!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 50000
+      },
+      "phaseOrder": [
+        "play"
+      ],
+      "durationMs": 50000,
+      "settings": {
+        "lanes": 5,
+        "stepMs": 300,
+        "flightMs": 1550,
+        "smashMs": 1050,
+        "passMs": 850,
+        "restartMs": 1500,
+        "cooldownMs": 1300
+      },
+      "action": "step {dir:-1|1} | target {lane:0..4} | set {enabled:boolean}",
+      "play": "Hai ma mỗi bên đứng sau một hàng bia mộ năm làn. Di chuyển tới ô cầu rơi để tự đỡ. Người đỡ được chọn sút thẳng hoặc chuyền cho bạn để tung cú đập nhanh hơn. Sau khi chạm cầu phải nghỉ 1,3 giây, nên một người khó ôm cả sân.",
+      "input": "A/D hoặc hai mũi tên để đổi làn mỗi 300 ms. Chạm một trong năm ô bên kia hoặc 1–5 để đặt mục tiêu cho lần sút tiếp. Space hoặc nút Chuyền để bật/tắt chuyền khi đỡ. Có thể đặt trước. Mục tiêu được giữ đến khi tự đổi. Chuyền tự tắt sau khi dùng. Đồng đội nhìn thấy ý định bằng mũi tên.",
+      "server": "Mỗi đội đặt người ở làn 1 và 3, mặc định nhắm 2. Giao cầu từ giữa đến làn 2 của bên nhận đầu do seed chọn. Mỗi pha cầu thường 1.550 ms, hiện điểm rơi từ đầu. Lúc chạm, xét đúng làn và hết hồi. Nếu cùng đủ điều kiện, ưu tiên người chạm ít hơn trong pha bóng rồi luân phiên. Khi chuyền, khóa điểm rơi tại làn hiện tại của đồng đội và hiện dấu chân trong 850 ms. Chỉ đồng đội được đỡ, phải đứng đúng làn và hết hồi, thành công sẽ tự đập sang mục tiêu họ đã chọn trong 1.050 ms. Không chuyền hai lần liên tiếp. Sút thường bỏ qua bước này. Trượt bất kỳ lần đỡ nào thì phe kia ghi điểm.",
+      "score": "Mỗi pha thắng +1. Đặt lại vị trí, xóa hồi và trạng thái chuyền, sau 1,5 giây giao luân phiên bên nhận. Sau 50 giây hủy cầu còn trên không, đội nhiều điểm hơn thắng. Hòa thì cùng hạng.",
+      "visual": "Quả cầu lông gà vàng có bóng rơi lớn. Cú đập biến thành đầu gà há mỏ. Hai phe dùng biểu tượng riêng. Vòng sáng thu hẹp theo thời gian. Luôn vẽ sân mình phía dưới, chỉ lật trục dọc.",
+      "example": "A chọn chuyền cho B đang ở làn 4. B chạy sang làn 3 trước khi cầu rơi và không quay lại. Đối thủ được 1, dù A chạy tới làn 4.",
+      "qa": "Đổi làn ở tick chạm tính trước kiểm tra cầu. Hai người đứng cùng làn chỉ đỡ một lần. Nếu tăng độ khó, giảm thời gian bay từng 50 ms. Không so thời điểm nhấn của hai máy."
+    },
+    {
+      "number": 20,
+      "id": "seal",
+      "title": "Đóng Dấu Giành Đất",
+      "category": "Chiếm ô chiến thuật",
+      "mode": "pairs",
+      "players": [
+        4
+      ],
+      "goal": "Mỗi người đặt một góc. Ghép hai góc thành con dấu để giành đất!",
+      "rounds": 6,
+      "phasesMs": {
+        "plan": 5500,
+        "stamp": 1500
+      },
+      "phaseOrder": [
+        "plan",
+        "stamp"
+      ],
+      "durationMs": 42000,
+      "settings": {
+        "grid": 5,
+        "maxSide": 3,
+        "rounds": 6
+      },
+      "action": "corner {x:0..4,y:0..4}",
+      "play": "Hai đội cùng chiếm một tờ sớ 5×5. Mỗi người bí mật đặt một góc. Hai góc của đồng đội tạo thành hình chữ nhật tô kín cả biên, tối đa 3×3. Dấu nhỏ thắng dấu lớn ở vùng chồng. Một người có thể đổi ý sát giờ khiến cả dấu lệch sang góc khác.",
+      "input": "Chạm ô hoặc dùng phím mũi tên và Space. Đồng đội thấy hai ghim, vùng dự kiến và diện tích theo thời gian thực. Đối thủ chỉ thấy bàn đã chốt của lượt trước. Được sửa đến hạn. Khi hai góc cách nhau hơn hai ô trên một trục, khung chuyển sang gạch chéo báo không hợp lệ.",
+      "server": "Đầu ván tất cả ô trống. Hai góc cùng hàng, cột hoặc trùng nhau đều hợp lệ. Thiếu góc hoặc quá cỡ thì đội đó không đóng được lượt này. Máy chủ tính cả hai hình trên cùng trạng thái cũ. Ô chỉ có một dấu thuộc về đội đó. Cả hai phủ thì dấu diện tích nhỏ hơn thắng. Nếu diện tích bằng nhau, giữ chủ trước đó kể cả ô trống. Ngoài vùng phủ giữ nguyên. Sau đó làm sạch ghim.",
+      "score": "Sau 6 lượt, đếm số ô đang sở hữu. Đội nhiều hơn thắng. Nếu bằng, đội giữ ô giữa (2,2) thắng. Nếu ô giữa trống thì hòa. Không cộng dồn qua lượt.",
+      "visual": "Nền giấy sớ kem, dấu đỏ hình quỷ và dấu xanh hình ma, họa tiết riêng để phân biệt khi mù màu. Khi hai dấu đè nhau, dấu nhỏ bật xuyên dấu lớn kèm tiếng cộp và số ô bị cướp.",
+      "example": "A chọn (0,0) và (2,2) tạo 9 ô. B chọn (1,1) và (2,2) tạo 4 ô nằm trọn trong A. Trên bàn trống sau lượt, A có 5 và B có 4 bao gồm ô giữa.",
+      "qa": "Dấu 1×1 có thể giành đúng ô giữa. Dấu 4×1 bị vô hiệu. Nếu cùng đóng 3×3 lên một chỗ thì vùng đó giữ nguyên. Không phát dữ liệu ghim riêng của đối thủ khi người chơi tải lại trang."
+    }
+  ]
+}

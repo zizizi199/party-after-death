@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2023", "module": "ESNext", "moduleResolution": "bundler",
+    "strict": true, "noUnusedLocals": true, "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true, "skipLibCheck": true, "isolatedModules": true,
+    "allowImportingTsExtensions": true, "noEmit": true, "types": []
+  }
+}

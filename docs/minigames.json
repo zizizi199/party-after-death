@@ -1,0 +1,643 @@
+{
+  "version": "0.1",
+  "shared": {
+    "tickMs": 50,
+    "practiceMs": 8000,
+    "countdownMs": 3000,
+    "resultMs": 4000,
+    "inputTimeoutMs": 250,
+    "world": [
+      960,
+      640
+    ],
+    "radius": 22,
+    "speed": 240,
+    "dashDistance": 96,
+    "dashMs": 150,
+    "dashCooldownMs": 1800,
+    "rewards": {
+      "2": [
+        6,
+        3
+      ],
+      "3": [
+        7,
+        5,
+        3
+      ],
+      "4": [
+        8,
+        6,
+        4,
+        2
+      ]
+    }
+  },
+  "games": [
+    {
+      "id": "ferry",
+      "title": "Tranh Đò Đầu Thai",
+      "category": "Đọc tâm lý",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Chọn thuyền lấy điểm. Quá tải là cả thuyền chìm!",
+      "rounds": 5,
+      "phasesMs": {
+        "pick": 5000,
+        "reveal": 2000
+      },
+      "durationMs": 35000,
+      "settings": {
+        "byPlayers": {
+          "2": [
+            [
+              1,
+              5
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "3": [
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "4": [
+            [
+              1,
+              5
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4,
+              1
+            ]
+          ]
+        },
+        "boats": [
+          "gold",
+          "silver",
+          "wood"
+        ]
+      },
+      "action": "pick {boat: 0|1|2}",
+      "play": "Mỗi bến có ba thuyền. Hiển thị số ghế và điểm ngay trên mũi thuyền, chưa hiện ai lên. Người chơi được đổi ý đến khi hết giờ. Lật đồng thời, cho ma lần lượt nhảy xuống đúng thuyền rồi mới diễn cảnh chìm. Lượt sau dọn sạch cả ba thuyền.",
+      "input": "Chạm thuyền, nhấp chuột hoặc phím 1/2/3 tương ứng vàng, bạc, gỗ. Chỉ người chọn thấy dấu chân của mình. Người không chọn đứng trên bờ, nhận 0.",
+      "server": "Mỗi cặp số trong byPlayers là [sức chứa, điểm mỗi người] theo thứ tự vàng, bạc, gỗ. Phòng 2 dùng [1,5] [1,3] [2,1]. Phòng 3 dùng [1,5] [2,2] [3,1]. Phòng 4 dùng [1,5] [2,3] [4,1]. Khóa cùng lúc, đếm số người từng thuyền rồi mới phát điểm. Dữ liệu lựa chọn lưu riêng trên máy chủ.",
+      "score": "Nếu số khách ≤ sức chứa, mỗi người nhận trọn điểm ghi trên thuyền, ngược lại cùng nhận 0. Cộng 5 bến. Điểm bằng nhau chia hạng. Gỗ luôn an toàn để người chơi tự quyết mức rủi ro.",
+      "visual": "Bến sông, ba chiếc đò khác dáng, biểu tượng ghế, phao và màn nước bắn. Cận cảnh 0,5 giây vào chiếc đò vừa chìm. Giữ kết quả đủ lâu để thấy chính xác ai đi cùng ai.",
+      "example": "Bốn ma chọn vàng, vàng, bạc, gỗ. Điểm lượt là [0,0,3,1]. Nếu người thứ hai chuyển từ vàng sang bạc trước khi khóa, kết quả thành [5,3,3,1] theo thứ tự mới.",
+      "qa": "Hai người cùng chọn bạc phải chìm ở phòng 2. Ba người cùng chọn bạc phải chìm ở phòng 4. Gói đổi ý đến đúng hạn khóa bị từ chối. Sau kết nối lại không lộ lựa chọn của bạn.",
+      "phaseOrder": [
+        "pick",
+        "reveal"
+      ]
+    },
+    {
+      "id": "brake",
+      "title": "Phanh Gấp Cầu Nại Hà",
+      "category": "Căn quán tính",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Phanh sát mép cầu nhất mà vẫn còn trên cầu!",
+      "rounds": 3,
+      "phasesMs": {
+        "brief": 1500,
+        "run": 5000,
+        "reveal": 3500
+      },
+      "durationMs": 30000,
+      "settings": {
+        "edge": 1000,
+        "speed": 200,
+        "slide": [
+          100,
+          200,
+          300
+        ],
+        "windowMs": 5000,
+        "decayMs": 3000,
+        "graceMs": 120
+      },
+      "action": "brake {elapsedMs: integer}",
+      "play": "Ba dốc lần lượt khô, ướt và dính dầu. Lúc giới thiệu, xe ma mẫu trượt một đoạn bằng quãng trượt của lượt đó. Mỗi xe có làn riêng, chạy tự động, không va chạm. Một lần phanh duy nhất. Sau khi chốt, xe trượt chậm dần. Không phanh thì lao xuống nước.",
+      "input": "Chạm bất kỳ vùng chơi hoặc Space ngay lúc muốn phanh. Chốt ở pointerdown hoặc keydown đầu tiên, bỏ phím lặp. Trước khi mở chạy, phải nhả nút cũ. Phản hồi tại máy ngay, hiển thị kết quả chính thức sau khi máy chủ xác nhận.",
+      "server": "Cầu dài 1.000 đơn vị. Xe chạy 200 đơn vị/giây. Chỉ nhận elapsedMs nguyên từ 0 đến 4.999. Lấy t là ms nguyên tính từ lúc chạy theo đồng hồ đã đồng bộ. Máy chủ giới hạn t trong [max(0,thời điểm nhận − 120), thời điểm nhận] theo ms kể từ lúc chạy, chỉ chấp nhận t sau hiệu chỉnh trong [0,5000). Chừa 120 ms đầu reveal nhận gói trễ. Quãng trượt d là 100/200/300. Vị trí dừng x = t/5 + d. Có thể vẽ quãng trượt bằng d × (2u − u²), u chạy từ 0 tới 1 trong 10d ms. Animation không quyết định điểm.",
+      "score": "Nếu x ≤ 1.000, điểm lượt là 5x, dùng số nguyên t + 5d để tránh sai số. Nếu vượt, không phanh hoặc không có lệnh hợp lệ, nhận 0. Cộng 3 lượt. Mốc dừng tuyệt đối vẫn an toàn.",
+      "visual": "Cầu bên hông, mốc vạch, ba mặt đường khác hoa văn, biển báo, xe máy và ma ôm phao. Cùng một tỷ lệ mét cho mọi màn hình. Chỉ hiện khoảng cách chính xác khi dừng.",
+      "example": "Đường ướt có d = 200. Lệnh đã hiệu chỉnh ở 4.000 ms được 5.000 điểm. 4.001 ms rơi xuống sông. 3.900 ms được 4.900 điểm.",
+      "qa": "Giữ Space trước đèn xanh không có hiệu lực. Gửi hai lần chỉ tính lần đầu hợp lệ. Nhận ở 4.200 ms nhưng khai 3.000 ms phải sửa thành 4.080 ms. Đường dầu dừng tại 3.500 ms là hoàn hảo.",
+      "phaseOrder": [
+        "brief",
+        "run",
+        "reveal"
+      ]
+    },
+    {
+      "id": "feast",
+      "title": "Mâm Cỗ Báo Thủ",
+      "category": "Đấu trí tập thể",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Cả bàn cùng xoay. Món dừng trước mặt bạn là của bạn!",
+      "rounds": 5,
+      "phasesMs": {
+        "pick": 5000,
+        "reveal": 3000
+      },
+      "durationMs": 40000,
+      "settings": {
+        "dishes": [
+          "chicken",
+          "cake",
+          "banana",
+          "curse"
+        ],
+        "values": [
+          5,
+          3,
+          1,
+          -3
+        ],
+        "seats": {
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            1,
+            2
+          ],
+          "4": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "actions": [
+          -1,
+          0,
+          1
+        ]
+      },
+      "action": "turn {step: -1|0|1}",
+      "play": "Bốn vị trí cố định tính theo chiều kim đồng hồ từ đỉnh. Phòng 2 ngồi đối diện tại ghế 0 và 2. Phòng 3 dùng ghế 0,1,2. Ghế trống vẫn có món. Từng lượt xáo bốn món công khai rồi cho mỗi người bí mật xoay trái, đứng yên hoặc xoay phải một nấc. Ở phòng 2–3 xoay vị trí ghế trống cùng cả sơ đồ ghế thêm 1 nấc mỗi lượt sau lượt đầu.",
+      "input": "Chạm ba nút hoặc phím ←, ↓, →. Trái = −1, đứng yên = 0, phải = +1. Không chọn mặc định 0 khi vẫn kết nối. Luôn đánh dấu ghế mình, giữ chung hướng nhìn cho cả phòng.",
+      "server": "Tạo hoán vị bốn món từ seed của lượt. Tổng lựa chọn là S. Món tại i đến (i+S) mod 4. Người ngồi ghế j nhận món ban đầu tại ((j−S)%4+4)%4. Phát mũi tên từng người và S cùng lúc sau khóa. Mất kết nối cả pha và không có input thì bước xoay bằng 0, điểm cá nhân bằng 0.",
+      "score": "Gà +5, bánh chưng +3, chuối +1, canh nguyền −3. Cộng 5 lượt, cho phép tổng âm. Món vào ghế trống bị bỏ. Không trừ ví linh hồn vì điểm âm.",
+      "visual": "Mâm gỗ, bốn món có hình riêng, mũi tên cam và tím, tên người ngoài mép. Nếu tổng bằng 0 cho mâm rung nhẹ và nhân vật ngơ ngác. Luôn diễn đúng hướng tổng xoay trước khi ăn.",
+      "example": "Bốn món theo chiều kim đồng hồ là [gà,bánh,chuối,canh]. A,B,C,D bấm [+1,+1,−1,0]. Tổng +1. A ăn canh, điểm cả bàn [−3,5,3,1].",
+      "qa": "Tổng −1 phải ra [3,1,−3,5]. Tổng +4 trả đúng mâm cũ. Phòng 3 đảm bảo món ở ghế trống không cộng cho ai. Đổi lựa chọn thay thế bước cũ, không cộng dồn.",
+      "phaseOrder": [
+        "pick",
+        "reveal"
+      ]
+    },
+    {
+      "id": "odd",
+      "title": "Ma Giả",
+      "category": "Quan sát",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Chỉ ra con ma có một chi tiết khác biệt!",
+      "rounds": 6,
+      "phasesMs": {
+        "show": 3500,
+        "reveal": 1500
+      },
+      "durationMs": 30000,
+      "settings": {
+        "count": [
+          3,
+          3,
+          4,
+          4,
+          6,
+          6
+        ],
+        "visibleMs": [
+          3200,
+          2800,
+          2400,
+          2000,
+          1700,
+          1400
+        ],
+        "features": [
+          "tail",
+          "hat",
+          "teeth",
+          "feet",
+          "ears",
+          "hands"
+        ],
+        "points": 1
+      },
+      "action": "answer {index: integer}",
+      "play": "Mở cửa cho thấy các ma cùng mẫu. Chỉ một ma khác về hình dáng. Khi cửa đóng vẫn được chọn theo trí nhớ đến hết 3,5 giây. Khóa lần chạm đầu. Mỗi lượt mới thay cả đặc điểm lẫn vị trí.",
+      "input": "Chạm cửa hoặc phím 1 đến 6 theo thứ tự từ trái sang phải, trên xuống dưới. Ba cửa một hàng, bốn cửa 2×2, sáu cửa 3×2. Khóa vị trí kể cả khi màn hình xoay. Không cho chọn ô trống.",
+      "server": "Lần lượt 3,3,4,4,6,6 cửa. Thời gian lộ là 3.200, 2.800, 2.400, 2.000, 1.700, 1.400 ms. Trộn 6 đặc điểm không lặp gồm đuôi kép, mũ ngược, răng nanh, chân, tai nhọn, tay thừa. Chọn ô khác ngẫu nhiên đều. Gửi danh sách hình cần vẽ, giữ khóa chấm riêng. Các ô còn lại phải cùng tư thế và nhịp hoạt ảnh.",
+      "score": "Đúng +1, sai hoặc bỏ qua 0, cộng 6 lượt. Người cùng đúng được điểm bằng nhau để tránh ưu thế thiết bị có độ trễ thấp.",
+      "visual": "Bộ ma trắng cơ bản và sáu lớp phụ kiện thay thế. Khác biệt phải thấy được ở 64 px và khi chuyển sang ảnh xám. Sau khi chốt, khoanh chi tiết khác và cho ma giả bỏ chạy.",
+      "example": "Ở lượt 3 cửa số 3 có hai đuôi. Máy chủ dùng index 2. Chọn [2,0,2,bỏ] cho điểm [1,0,1,0].",
+      "qa": "Tự sinh 1.000 bộ phải luôn có đúng một ngoại lệ. Sau khi cửa đóng vẫn nhận câu trả lời trước hạn. Không tính lượt bấm thứ hai hoặc index ngoài danh sách.",
+      "phaseOrder": [
+        "show",
+        "reveal"
+      ]
+    },
+    {
+      "id": "coffin",
+      "title": "Mưa Quan Tài",
+      "category": "Sinh tồn",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Né bóng quan tài và húc đối thủ vào vùng rơi!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 45000
+      },
+      "durationMs": 45000,
+      "settings": {
+        "grid": [
+          6,
+          4
+        ],
+        "blockSize": 132,
+        "warningMs": [
+          1500,
+          1200,
+          1000
+        ],
+        "periodMs": [
+          3000,
+          2500,
+          2000
+        ],
+        "count": [
+          2,
+          3,
+          4
+        ],
+        "solidMs": 1800,
+        "respawnMs": 1200,
+        "shieldMs": 1500,
+        "shoveCdMs": 2200,
+        "range": 100,
+        "push": 110
+      },
+      "action": "move {x,y} + primary {}",
+      "play": "Sân 960×640, giữa sân là lưới 6×4 ô cạnh 160. Trong 0–15, 15–30 và 30–45 giây, mỗi đợt đánh dấu 2/3/4 ô, cách nhau 3/2,5/2 giây. Cảnh báo trước 1,5/1,2/1 giây. Đợt đầu từng giai đoạn xuất hiện ngay đầu giai đoạn. Bỏ đợt nếu sẽ rơi từ giây 45 trở đi.",
+      "input": "Cần ảo hoặc WASD di chuyển. Chạm Húc hoặc Space để đẩy một đối thủ gần nhất trong khoảng 100 theo hướng từ mình tới họ, xa 110, không xuyên tường. Hồi chiêu 2,2 giây khi trúng. Hòa khoảng cách dùng ưu tiên xoay vòng. Nếu trùng tâm dùng hướng cuối.",
+      "server": "Chọn ô khác nhau, loại ô bị chắn hoặc đã cảnh báo. Luôn chừa ít nhất hai ô trống liền cạnh, không đánh dấu toàn bộ đường thoát của một người. Khi rơi, xét tâm người trong hình vuông 132×132 ở tâm ô, tính cả biên. Xử lý đẩy rồi xét rơi. Khối đặc tồn tại 1,8 giây, sau đó bật nắp. Trúng thì biến mất 1,2 giây, hồi ở tâm ô an toàn xa vùng nguy hiểm nhất và miễn nhiễm 1,5 giây. Đẩy người miễn nhiễm ra ngoài khối nếu bị kẹt.",
+      "score": "Cộng số tick có mặt trên sân, gồm thời gian miễn nhiễm. Mỗi lần bị đè trừ thêm 40 tick. Không tính các tick đang hồi sinh. Không cộng điểm húc. Tick dính đòn là tick hồi sinh đầu tiên. Khi mất kết nối, nhân vật đứng yên và vẫn chịu hiểm họa, không tích điểm thời gian tới khi quay lại. Nếu bằng nhau ưu tiên ít lần bị đè, sau đó chia hạng.",
+      "visual": "Bóng tím kẻ chéo co dần, viền cam, quan tài rơi, ma bẹp như tờ giấy. Vùng cảnh báo luôn nằm dưới chân. Vẽ chính xác hình vuông gây sát thương, nhấp nháy khi miễn nhiễm. Húc trúng sát mép tạo biểu cảm há miệng.",
+      "example": "45 giây ở 20 Hz có 900 tick. Sống trọn được 900. Bị đè một lần và mất đủ 24 tick hồi sinh được 836. Bị đè ở tick cuối được 859.",
+      "qa": "Hai vùng cùng trúng trong một tick chỉ phạt một lần. Miễn nhiễm chặn húc và sát thương. Không hồi trong khối. Nếu không sinh được vùng rơi hợp lệ thì giảm số ô thay vì ép người chơi chết.",
+      "phaseOrder": [
+        "play"
+      ]
+    },
+    {
+      "id": "chicken",
+      "title": "Cướp Gà",
+      "category": "Tranh giành",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Giữ gà lâu nhất. Coi chừng nó kéo bạn chạy!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 45000
+      },
+      "durationMs": 45000,
+      "settings": {
+        "carrySpeed": 192,
+        "pickRadius": 62,
+        "hitRange": 90,
+        "hitCdMs": 1100,
+        "guardMs": 700,
+        "throwSpeed": 600,
+        "throwMs": 400,
+        "banMs": 650,
+        "rageStartsMs": 30000,
+        "rageEveryMs": 3000,
+        "windupMs": 750,
+        "pullMs": 500,
+        "pullSpeed": 320
+      },
+      "action": "move {x,y} + primary {} + dash {}",
+      "play": "Gà vàng ở (480,320). Chưa ai cầm thì chạy tới nhặt. Có người cầm thì những người còn lại tìm cách húc để đoạt gà. Người cầm chạy ở tốc độ 192, có thể ném để phá vòng vây. Từ giây 30, cứ 3 giây gà lại giật dây. Báo hướng 750 ms rồi kéo người đang giữ với tốc độ 320 trong 500 ms, dừng tại biên. Ở các mốc 30, 33, 36, 39 và 42 giây, chọn một trong bốn hướng chính bằng seed máy chủ. Bỏ đợt nếu gà đang tự do. Chuyển chủ thì hủy cảnh báo và cú kéo đang diễn ra.",
+      "input": "Di chuyển bằng WASD hoặc cần ảo. E hoặc nút tay đổi nhãn theo trạng thái Nhặt, Húc, Ném. Space hoặc nút lướt để áp sát. Người đang giữ gà không được lướt. Ném theo hướng đang đi hoặc hướng mặt cuối cùng.",
+      "server": "Mỗi tick sau di chuyển, dùng trạng thái chủ gà đầu pha hành động. Ưu tiên ném hợp lệ, rồi húc, rồi nhặt. Ném thẳng 600 đơn vị/giây trong 400 ms hoặc dừng ở biên. Trong lúc bay gà không thể bị nhặt. Người vừa ném không được nhặt trong 650 ms từ lúc ném. Húc trong 90, hồi 1,1 giây mỗi lần thử. Húc trúng chuyển thẳng quyền giữ. Nhặt trong 62. Chọn người gần nhất, hòa dùng ưu tiên xoay vòng. Chủ mới được bảo vệ 700 ms sau mọi lần nhận gà. Mỗi tick tối đa một chuyển trạng thái. Nhấn đồng thời nút tay và lướt thì ưu tiên tay. Người cầm mất kết nối làm rơi gà ngay, người khác nhặt từ tick kế.",
+      "score": "Mỗi tick sau khi giải quyết hành động cộng 1 điểm cho đúng một chủ hiện tại. Gà dưới đất hoặc đang bay không cộng. Tổng điểm cả phòng ≤ 900. Hết giờ ai giữ lâu nhất thắng. Hiển thị thời gian bằng điểm/20, xếp theo điểm nguyên.",
+      "visual": "Sân chợ thoáng, gà vàng viền đậm, vương miện nhỏ trên đầu chủ, mũi tên hướng kéo, lông bay khi bị húc. Đồng hồ giữ gà của cả nhóm ở trên. Đừng để hiệu ứng che con gà.",
+      "example": "A cầm 260 tick, B 320, C 200, D 60, gà tự do 60 tick. B thắng với 16 giây dù D là người cầm cuối.",
+      "qa": "Hai người húc cùng lúc chỉ một người nhận. Húc và ném cùng tick thì ném thắng. Không thể húc lại ngay trong thời gian bảo vệ. Mất mạng không được nhân đôi gà. Chỉ tính tick 0 đến 899.",
+      "phaseOrder": [
+        "play"
+      ]
+    },
+    {
+      "id": "photo",
+      "title": "Ảnh Thờ Tập Thể",
+      "category": "Nhiệm vụ bí mật",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Làm đúng nhiệm vụ bí mật khi máy ảnh chớp!",
+      "rounds": 3,
+      "phasesMs": {
+        "read": 2000,
+        "pose": 6500,
+        "freeze": 1500
+      },
+      "durationMs": 30000,
+      "settings": {
+        "rect": [
+          160,
+          100,
+          800,
+          540
+        ],
+        "center": [
+          480,
+          320
+        ],
+        "centerRadius": 105,
+        "chicken": [
+          650,
+          350
+        ],
+        "nearRadius": 100,
+        "sideThreshold": 400,
+        "jumpMs": 700,
+        "jumpCdMs": 1500,
+        "pushRange": 95,
+        "push": 95,
+        "pushCdMs": 1600,
+        "missions": [
+          "center",
+          "chicken",
+          "left",
+          "jump",
+          "together"
+        ]
+      },
+      "action": "move {x,y} + primary {} + jump {}",
+      "play": "Trong 2 giây đọc thẻ riêng. 6,5 giây chạy vào khung và chen chỗ. Đồng hồ 3–2–1 ở ba giây cuối. Khi hết giờ, khóa tọa độ và tư thế rồi hiển thị ảnh cùng nhiệm vụ vừa lộ trong 1,5 giây. Ba ảnh có thể tải về cuối trận.",
+      "input": "WASD hoặc cần ảo để di chuyển. Space hoặc Nhảy để nhảy tại chỗ 700 ms, hồi 1,5 giây. E hoặc Chen đẩy người gần nhất trong 95 ra xa 95, hồi 1,6 giây. Người đang nhảy miễn bị chen và không thể chen. Cùng lúc nhảy và chen ưu tiên nhảy.",
+      "server": "Chia thẻ không trùng trong một lượt, tránh lặp thẻ của mình ở hai lượt liền. Chỉ gửi thẻ riêng. Luôn có ít nhất một thẻ vị trí. Gà đứng tại (650,350). Dùng tâm chân ở trạng thái chốt sau tick cuối pha pose. Kiểm tra tâm trong khung [160,800] × [100,540], kể cả biên. Chụp bằng dữ liệu cảnh của máy chủ. Không dùng camera thiết bị hoặc chụp màn hình có UI.",
+      "score": "Trong khung +1, hoàn thành nhiệm vụ khi trong khung +2. Ngoài khung 0. center cách (480,320) ≤105. chicken cách gà ≤100. left có x ≤400. jump đang trên không. together có ít nhất một bạn khác trong khung cách ≤100. Tối đa 9 điểm sau 3 ảnh. Giữ kín nhiệm vụ đến lúc chụp.",
+      "visual": "Phông đám mây, máy ảnh phong cách cổ, thẻ minh họa, viền ảnh kem, gà làm đạo cụ. Vùng mục tiêu chỉ hiện trên máy cá nhân. Xuất ảnh kết quả bằng canvas riêng, mặc định giấu tên, người chơi chủ động lưu, không tự đăng.",
+      "example": "Ma A ở (480,320) nhận center được 3. Ma B ở (810,300) đang nhảy được 0. Ma C trong khung nhưng đứng xa gà với thẻ chicken được 1.",
+      "qa": "Điểm mép x=800 tính trong, x=801 tính ngoài. Người ở ngoài khung không giúp thẻ together. Hai máy phải nhận cùng poseId và tọa độ ảnh. Hỏng xuất ảnh vẫn trả kết quả bình thường.",
+      "phaseOrder": [
+        "read",
+        "pose",
+        "freeze"
+      ]
+    },
+    {
+      "id": "noodles",
+      "title": "Ai Chưa Trả Tiền?",
+      "category": "Trí nhớ",
+      "mode": "ffa",
+      "players": [
+        2,
+        3,
+        4
+      ],
+      "goal": "Nhìn khách ăn phở, đợi chủ quán hỏi rồi chỉ đúng người!",
+      "rounds": 5,
+      "phasesMs": {
+        "watch": 5000,
+        "pick": 3000,
+        "reveal": 1000
+      },
+      "durationMs": 45000,
+      "settings": {
+        "counts": [
+          3,
+          3,
+          4,
+          4,
+          5
+        ],
+        "guests": [
+          "helmet",
+          "horn",
+          "pumpkin",
+          "crow",
+          "bones"
+        ],
+        "questions": [
+          "unpaid",
+          "extra",
+          "chili",
+          "first",
+          "last"
+        ],
+        "seats": 5
+      },
+      "action": "answer {guestId: string}",
+      "play": "Khách đến theo thứ tự, ăn, trả tiền và rời đi. Trong mỗi cảnh luôn có một khách quên trả, một người gọi thêm bát, một người lấy chai ớt. Sau khi họ rời đi mới lộ câu hỏi. Người chơi chọn chân dung của khách, không cần nhớ tên.",
+      "input": "Chạm thẻ khách hoặc bấm phím 1–5 theo thứ tự thẻ đang hiện. Chỉ nhận đáp án đầu trong pha pick. Chỉ cần nhìn biểu tượng và hoạt ảnh, không phụ thuộc nghe thoại.",
+      "server": "Trộn 5 loại câu hỏi không lặp. Mỗi lượt chọn 3,3,4,4,5 khách khác nhau. Xáo thứ tự đến và đi độc lập. Từ 0 ms cho khách vào mỗi 300 ms. 1.600 ms có một khách gọi thêm bát, 2.200 ms một khách khác lấy ớt. 2.900 ms tất cả trừ một khách hiện đồng xu đến 3.600 ms. Từ 3.700 ms lần lượt ra mỗi 250 ms. first hỏi ai đến đầu tiên, last hỏi ai đi cuối cùng. Chỉ gửi sự kiện hoạt ảnh khi cần, máy chủ giữ câu hỏi và đáp án trước pha pick.",
+      "score": "Trả lời đúng +1. Sai hoặc quá giờ 0. Chấm tối đa 5. Hai người trả lời đúng cùng điểm dù bấm khác thời điểm. Mỗi câu chỉ một đáp án. Thẻ đáp án xáo độc lập với thứ tự vào quán.",
+      "visual": "Quầy phở, khách ma mũ vàng, quỷ sừng, bí ngô, quạ và bộ xương. Biểu tượng đồng xu có dấu tích, bát thứ hai và chai ớt hiện rõ trên nền tối. Lúc reveal phát lại đúng chi tiết liên quan.",
+      "example": "Khách mũ vàng, quỷ sừng, quạ vào quán. Chỉ mũ vàng và quạ hiện xu. Câu unpaid có đáp án horn, dù quỷ sừng ngồi ở ghế nào.",
+      "qa": "Khách cuối ở 4.700 ms phải kịp rời trước 5.000 ms. Mỗi seed tạo đúng một unpaid. Không để lộ câu hỏi trong pha xem. Khi kết nối lại, phát trạng thái hiện tại và thời gian còn lại.",
+      "phaseOrder": [
+        "watch",
+        "pick",
+        "reveal"
+      ]
+    },
+    {
+      "id": "hide",
+      "title": "Trốn Diêm Vương",
+      "category": "Một đấu cả nhóm",
+      "mode": "one_vs_rest",
+      "players": [
+        3,
+        4
+      ],
+      "goal": "Trốn thật khéo. Ở chung dễ bị Diêm Vương phát hiện!",
+      "rounds": 5,
+      "phasesMs": {
+        "hide": 4000,
+        "hunt": 3000,
+        "reveal": 2000
+      },
+      "durationMs": 45000,
+      "settings": {
+        "spots": [
+          "coffin",
+          "altar",
+          "well",
+          "bush",
+          "toilet",
+          "hotpot"
+        ],
+        "searches": 2,
+        "noiseAt": 2,
+        "teamThreshold": {
+          "3": 5,
+          "4": 7
+        }
+      },
+      "action": "hide {spot: 0..5} hoặc hunt {spots: int[]}",
+      "play": "Một người làm Diêm Vương trọn 5 lượt. Hai hoặc ba ma còn lại chơi chung phe. Sáu chỗ gồm quan tài, bàn thờ, giếng, bụi cây, nhà vệ sinh, nồi lẩu. Các ma bí mật chọn chỗ trong 4 giây. Khóa xong, nơi có ít nhất hai ma rung lên. Diêm Vương có 3 giây để soi tối đa hai nơi khác nhau. Mở cửa cùng lúc.",
+      "input": "Ma bấm 1–6 hoặc chạm để đổi chỗ trong pha hide. Diêm Vương chạm tối đa hai vị trí trong pha hunt, bấm lại để bỏ, gửi danh sách thay thế. Không cho chọn trùng, không tự soi bù khi bỏ lượt. Trong lúc chờ, ma có thể xem biểu cảm đồng đội nhưng không thấy vị trí.",
+      "server": "Chọn người ít lần làm Diêm Vương nhất trong phòng, hòa thì theo thứ tự ưu tiên xoay vòng. Không giao vai cho người đang mất kết nối lúc chọn. Máy chủ chỉ phát bit rung từng cửa, không phát số ma. Ma không chọn tính bị bắt, không tạo tiếng rung. Không ai bị loại khỏi lượt sau.",
+      "score": "Mỗi ma trốn thoát đóng góp 1 điểm cho đội. Với 3 người cần ít nhất 5 trên 10 cơ hội. Với 4 người cần ít nhất 7 trên 15. Đạt ngưỡng thì đội ma thắng, còn lại Diêm Vương thắng. Chỉ trả hai nhóm hạng, đồng đội chia hạng. Lượt bắt cá nhân chỉ dùng để trao danh hiệu.",
+      "visual": "Sân khấu 3×2 cửa, kính lúp, vạch rung và biểu tượng tai để chơi khi tắt âm. Nếu lộ hai ma trong nồi lẩu, cho cả hai bật lên với rau trên đầu. Hiện số lần trốn còn cần.",
+      "example": "B,C cùng chui nồi, D chọn giếng. Nồi rung. A soi nồi và bụi. Chỉ D thoát, đội được 1. Sau 5 lượt nếu có 7 lần thoát thì cả đội thắng.",
+      "qa": "Phòng 2 không được chọn trò này. Diêm Vương không thể gửi ba ô. Ma không được đổi chỗ sau khi thấy rung. Điểm 6/15 là thua, 7/15 là thắng. Người soi mất mạng cả pha thì không soi ô nào.",
+      "phaseOrder": [
+        "hide",
+        "hunt",
+        "reveal"
+      ]
+    },
+    {
+      "id": "taxi",
+      "title": "Grab Âm Phủ",
+      "category": "Đồng đội 2 đấu 2",
+      "mode": "pairs",
+      "players": [
+        4
+      ],
+      "goal": "Một người lái, một người ga phanh. Trả ba khách nhanh nhất!",
+      "rounds": 1,
+      "phasesMs": {
+        "play": 60000
+      },
+      "durationMs": 60000,
+      "settings": {
+        "roadWidth": 480,
+        "lanes": [
+          80,
+          240,
+          400
+        ],
+        "steerSpeed": 240,
+        "maxSpeed": 300,
+        "accel": 200,
+        "coast": 80,
+        "brake": 420,
+        "stopSpeed": 60,
+        "stunMs": 800,
+        "stopRadius": 90,
+        "stopHalfWidth": 66,
+        "stations": [
+          [
+            600,
+            0
+          ],
+          [
+            1400,
+            2
+          ],
+          [
+            2200,
+            1
+          ],
+          [
+            3000,
+            0
+          ],
+          [
+            3800,
+            2
+          ],
+          [
+            4600,
+            1
+          ]
+        ],
+        "hazards": [
+          [
+            950,
+            1
+          ],
+          [
+            1750,
+            2
+          ],
+          [
+            2550,
+            0
+          ],
+          [
+            3350,
+            1
+          ],
+          [
+            4150,
+            2
+          ]
+        ],
+        "hazardRadius": 50
+      },
+      "action": "steer {dir: -1|0|1} hoặc pedal {value: -1|0|1}",
+      "play": "Hai xe chạy trên hai đường độc lập giống nhau. Mỗi xe đón rồi trả lần lượt 3 khách theo sáu trạm có thứ tự. Tài xế điều hướng, phụ xe điều khiển tốc độ. Mỗi lần trả khách 1 và 2, đổi vai ngay, xóa input cũ và báo bằng hoạt ảnh đổi ghế. Sau lần trả thứ 3 ghi đích.",
+      "input": "Tài xế dùng A/D hoặc hai nút ngang. Phụ xe dùng W để ga, S để phanh hoặc hai nút lớn. 0 là nhả, +1 là phải hoặc ga, −1 là trái hoặc phanh. Nếu bấm cả hai thì lái thẳng hoặc ưu tiên phanh. Chỉ hiện nút của vai hiện tại.",
+      "server": "Ghép bốn ghế đã xáo theo seed thành hai cặp. Xe đầu ở x=240, s=0, v=0. Mỗi tick 0,05 s đổi x theo vận tốc ngang 240, kẹp [40,440]. Cập nhật v với gia tốc +200, nhả −80, phanh −420, kẹp [0,300] rồi s += v×0,05. Trạm [s,làn] là [600,0],[1400,2],[2200,1],[3000,0],[3800,2],[4600,1]. Làn x=80/240/400. Tự đón hoặc trả khi |Δs|≤90, |Δx|≤66 và v≤60. Vượt quá +90 thì kéo về s trạm −120, v=0, choáng 0,8 giây. Cọc cản [950,1],[1750,2],[2550,0],[3350,1],[4150,2] có bán kính va chạm 50, mỗi cọc chỉ phạt một lần mỗi xe, v=0 và choáng 0,8 giây. Choáng khóa cả hai trục. Xử lý va chạm trước trạm.",
+      "score": "Cả hai xe cùng chạy đến khi đủ hai xe về hoặc hết giờ. Xe xong sớm đứng yên. Xếp theo số trạm hoàn tất giảm dần, nếu cùng đủ 6 so tick về đích nhỏ hơn. Nếu cùng chưa xong so khoảng cách Euclid bình phương tới trạm kế nhỏ hơn, làm tròn số nguyên. Hòa tuyệt đối chia hạng. Hai đồng đội luôn cùng hạng.",
+      "visual": "Một camera dọc theo xe mình. Trạm kế có chỉ hướng làn, đồng hồ tốc độ và vùng phanh. Đối thủ chỉ hiện trên thanh tiến độ sáu chấm. Cả hai người thấy chung trạng thái lái và phanh. Va cọc làm khách bay khỏi ghế rồi rơi lại.",
+      "example": "A đi đủ 6 trạm ở tick 1.083, B ở tick 1.120. A thắng. Nếu A mới qua 5 và B qua 4 thì A thắng dù B sát trạm hơn.",
+      "qa": "Chỉ đưa trò vào phòng đủ 4 người. Đổi vai sau trạm 2 và 4. Lệnh vai cũ bị loại cả khi gửi chậm. v=60 hợp lệ, v=61 chưa đón. Không tính trùng khi đứng tại trạm. Nếu đồng đội rớt mạng 2 giây, trợ lái theo quy tắc chung.",
+      "phaseOrder": [
+        "play"
+      ]
+    }
+  ]
+}

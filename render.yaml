@@ -1,0 +1,17 @@
+# Render Blueprint: một dịch vụ chạy cả trang web lẫn máy chủ phòng, dùng chung một link.
+services:
+  - type: web
+    name: party-after-death
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: yarn install --frozen-lockfile --production=false && yarn build
+    startCommand: yarn start
+    healthCheckPath: /khoe
+    buildFilter:
+      paths: [apps/**, packages/**, package.json, yarn.lock, tsconfig.base.json, render.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production

@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#8544A3"><canvas id=c></canvas><script type=module>
+import { vua } from './vua.js'; import { xeSau, xeTruoc } from './xe.js'; import { CHARS } from './chars.js'; import { cell, CELL_TYPES, GAME_ICONS } from './do.js'; import { grain } from './ink.js';
+const c=document.getElementById('c'); c.width=2100; c.height=1560; const g=c.getContext('2d'); const d=(f,x,y,s=1,o)=>{g.save();g.translate(x,y);g.scale(s,s);f.draw(g,o);g.restore();};
+['calm','laugh','angry','sly'].forEach((m,j)=>[0,1].forEach(i=>d(vua(m,i),170+(j*2+i)*255,360,.72)));
+const D={face:'go',front:[70,-66],back:[96,-72],lean:.1};
+['yellow','purple','cream','red'].forEach((k,j)=>{const x=230+j*480,y=720;d(xeSau(k),x,y,.95);const ids=Object.keys(CHARS);const r=ids.filter((_,i)=>i!==j);if(j!=2){d(CHARS[r[0]]({face:'laugh',front:[-50,-50],back:[60,-60]}),x-116,y-74,.86);if(j!=1){d(CHARS[r[1]]({face:'panic',front:[-70,-30],back:[80,-30]}),x-88,y-214,.86);}}d(CHARS[ids[j]](D),x-14,y-52,.86);d(xeTruoc(k,0),x,y,.95);});
+CELL_TYPES.forEach((t,i)=>d(cell(t),110+i*215,850,.95)); for(let i=0;i<3;i++)for(let s=0;s<3;s++)d(coffin(i,s),1100+(i*3+s)*0+s*170+i*0,1180,.55);
+Object.values({...GAME_ICONS,...SYM_ICONS}).forEach((fn,i)=>d(fn(),60+(i%19)*108,1300+Math.floor(i/19)*110,1,8));
+[0,3,5].forEach((i,j)=>d(tile(i,['#FFD166','#FF8A3D','#49B6E8'][j],['#C98420','#B85423','#2978A8'][j]),200+j*330,1060,.6)); grain(g,c.width,c.height); document.title='ok';
+</script>

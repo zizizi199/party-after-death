@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#8544A3"><canvas id=c></canvas>
+<script type=module>
+import { CHARS } from './chars.js'; import { grain } from './ink.js';
+const c=document.getElementById('c'); const faces=['idle','go','panic','laugh','grit','ouch','dizzy','cry']; c.width=faces.length*250; c.height=4*290; const g=c.getContext('2d');
+const P={idle:{front:[-52,-40],back:[56,-44]},go:{lean:.35,tr:1,ph:1,front:[-70,-58],back:[72,-70],ff:[-34,-8],fb:[30,0]},panic:{lean:.2,tr:.7,ph:2,front:[-74,-130],back:[96,-120],ff:[-30,-10],fb:[34,-6]},laugh:{lean:-.15,front:[-10,-48],back:[60,-50],tilt:-.08},grit:{lean:.1,front:[-78,-168],back:[88,-164],bow:-16},ouch:{lean:-.3,front:[-70,-100],back:[80,-90],sx:.95,sy:1.05},dizzy:{sx:1.08,sy:.92,tilt:.12,front:[-58,-34],back:[62,-36],ft:1},cry:{sx:1.03,sy:.96,front:[-50,-34],back:[58,-36],ft:.5}};
+Object.values(CHARS).forEach((fn,j)=>faces.forEach((e,i)=>{g.save();g.translate(i*250+122,j*290+262);fn({...P[e],face:e}).draw(g);g.restore();}));
+grain(g,c.width,c.height); document.title='ok';
+</script>
